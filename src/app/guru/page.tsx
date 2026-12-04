@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { supabase } from "../supabase";
 import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "../types";
 import DeviceGuru from "../DeviceGuru";
 
@@ -10,58 +11,78 @@ export default function HalamanGuru() {
   const [guruTerverifikasi, setGuruTerverifikasi] = useState(false);
   const [pinInput, setPinInput] = useState("");
   const [errorPin, setErrorPin] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const [daftarSiswa, setDaftarSiswa] = useState<Siswa[]>([
-    { id: 1, nisn: "0081234567", nama: "Ahmad Fauzan", kelas: "XII TKJ 1" },
-    { id: 2, nisn: "0087654321", nama: "Siti Nurhaliza", kelas: "XII TKJ 1" },
-    { id: 3, nisn: "0081122334", nama: "Budi Santoso", kelas: "XII TKJ 2" },
-  ]);
+  const [daftarSiswa, setDaftarSiswa] = useState<Siswa[]>([]);
+  const [daftarTugas, setDaftarTugas] = useState<Penugasan[]>([]);
+  const [dataAsistensi, setDataAsistensi] = useState<LogAsistensi[]>([]);
+  const [dataKehadiran, setDataKehadiran] = useState<Kehadiran[]>([]);
 
-  const [daftarTugas, setDaftarTugas] = useState<Penugasan[]>([
-    { nomorTugas: 1, materi: "Instalasi & Konfigurasi Server" },
-    { nomorTugas: 2, materi: "Routing Dinamis & Firewall" },
-    { nomorTugas: 3, materi: "Konfigurasi VLAN & Trunking" },
-  ]);
+  useEffect(() => {
+    const ambilData = async () => {
+      setLoading(true);
+      const [resSiswa, resTugas, resAsistensi, resKehadiran] =
+        await Promise.all([
+          supabase.from("siswa").select("*").order("nama", { ascending: true }),
+          supabase
+            .from("penugasan")
+            .select("*")
+            .order("nomor_tugas", { ascending: true }),
+          supabase
+            .from("log_asistensi")
+            .select("*")
+            .order("id", { ascending: false }),
+          supabase.from("kehadiran").select("*"),
+        ]);
 
-  const [dataAsistensi, setDataAsistensi] = useState<LogAsistensi[]>([
-    {
-      id: 101,
-      siswaId: 1,
-      namaSiswa: "Ahmad Fauzan",
-      kelas: "XII TKJ 1",
-      tugasKe: 1,
-      materi: "Instalasi & Konfigurasi Server",
-      tglPengajuan: "2026-12-01",
-      tglPeriksa: "2026-12-01",
-      responGuru: "Sudah Direspon",
-      status: "Tuntas",
-      nilaiHuruf: "A",
-      nilaiAngka: 90,
-      catatanGuru: "Sudah sesuai standar, lanjut tugas 2.",
-    },
-    {
-      id: 102,
-      siswaId: 1,
-      namaSiswa: "Ahmad Fauzan",
-      kelas: "XII TKJ 1",
-      tugasKe: 2,
-      materi: "Routing Dinamis & Firewall",
-      tglPengajuan: "2026-12-03",
-      tglPeriksa: "-",
-      responGuru: "Menunggu Respon",
-      status: "-",
-      nilaiHuruf: "-",
-      nilaiAngka: "-",
-      catatanGuru: "-",
-    },
-  ]);
+      if (resSiswa.data) setDaftarSiswa(resSiswa.data);
 
-  const [dataKehadiran, setDataKehadiran] = useState<Kehadiran[]>([
-    { id: 1, siswaId: 1, tanggal: "2026-12-01", status: "Hadir" },
-    { id: 2, siswaId: 1, tanggal: "2026-12-03", status: "Hadir" },
-  ]);
+      if (resTugas.data) {
+        setDaftarTugas(
+          resTugas.data.map((t) => ({
+            nomorTugas: t.nomor_tugas,
+            materi: t.materi,
+          }))
+        );
+      }
 
-  const handleSimpanValidasi = (
+      if (resAsistensi.data) {
+        setDataAsistensi(
+          resAsistensi.data.map((a) => ({
+            id: a.id,
+            siswaId: a.siswa_id,
+            namaSiswa: a.nama_siswa,
+            kelas: a.kelas,
+            tugasKe: a.tugas_ke,
+            materi: a.materi,
+            tglPengajuan: a.tgl_pengajuan,
+            tglPeriksa: a.tgl_periksa || "-",
+            responGuru: a.respon_guru || "Menunggu Respon",
+            status: a.status || "-",
+            nilaiHuruf: a.nilai_huruf || "-",
+            nilaiAngka: a.nilai_angka ?? "-",
+            catatanGuru: a.catatan_guru || "-",
+          }))
+        );
+      }
+
+      if (resKehadiran.data) {
+        setDataKehadiran(
+          resKehadiran.data.map((k) => ({
+            id: k.id,
+            siswaId: k.siswa_id,
+            tanggal: k.tanggal,
+            status: k.status,
+          }))
+        );
+      }
+      setLoading(false);
+    };
+
+    ambilData();
+  }, []);
+
+  const handleSimpanValidasi = async (
     id: number,
     status: "Belum Tuntas" | "Tuntas",
     nilaiHuruf: string,
@@ -69,6 +90,27 @@ export default function HalamanGuru() {
     catatan: string
   ) => {
     const tglHariIni = new Date().toISOString().split("T")[0];
+    const nilaiHurufFinal = status === "Tuntas" ? nilaiHuruf : "-";
+    const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
+    const catatanFinal = catatan || "-";
+
+    const { error } = await supabase
+      .from("log_asistensi")
+      .update({
+        tgl_periksa: tglHariIni,
+        respon_guru: "Sudah Direspon",
+        status,
+        nilai_huruf: nilaiHurufFinal,
+        nilai_angka: String(nilaiAngkaFinal),
+        catatan_guru: catatanFinal,
+      })
+      .eq("id", id);
+
+    if (error) {
+      alert("Gagal menyimpan validasi nilai: " + error.message);
+      return;
+    }
+
     setDataAsistensi(
       dataAsistensi.map((item) =>
         item.id === id
@@ -77,9 +119,9 @@ export default function HalamanGuru() {
               tglPeriksa: tglHariIni,
               responGuru: "Sudah Direspon",
               status,
-              nilaiHuruf: status === "Tuntas" ? nilaiHuruf : "-",
-              nilaiAngka: status === "Tuntas" ? nilaiAngka : "-",
-              catatanGuru: catatan || "-",
+              nilaiHuruf: nilaiHurufFinal,
+              nilaiAngka: nilaiAngkaFinal,
+              catatanGuru: catatanFinal,
             }
           : item
       )
@@ -168,6 +210,10 @@ export default function HalamanGuru() {
                 </button>
               </form>
             </div>
+          </div>
+        ) : loading ? (
+          <div className="bg-white p-8 rounded-xl shadow-sm text-center text-sm text-slate-500">
+            Memuat data dari server...
           </div>
         ) : (
           <DeviceGuru
