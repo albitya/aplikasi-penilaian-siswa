@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "../supabase";
 import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "../types";
 import DeviceGuru from "../DeviceGuru";
@@ -18,70 +18,91 @@ export default function HalamanGuru() {
   const [dataAsistensi, setDataAsistensi] = useState<LogAsistensi[]>([]);
   const [dataKehadiran, setDataKehadiran] = useState<Kehadiran[]>([]);
 
-  useEffect(() => {
-    const ambilData = async () => {
-      setLoading(true);
-      const [resSiswa, resTugas, resAsistensi, resKehadiran] =
-        await Promise.all([
-          supabase.from("siswa").select("*").order("nama", { ascending: true }),
-          supabase
-            .from("penugasan")
-            .select("*")
-            .order("nomor_tugas", { ascending: true }),
-          supabase
-            .from("log_asistensi")
-            .select("*")
-            .order("id", { ascending: false }),
-          supabase.from("kehadiran").select("*"),
-        ]);
+  const ambilData = useCallback(async (tampilkanLoading = false) => {
+    if (tampilkanLoading) setLoading(true);
+    const [resSiswa, resTugas, resAsistensi, resKehadiran] = await Promise.all([
+      supabase.from("siswa").select("*").order("nama", { ascending: true }),
+      supabase
+        .from("penugasan")
+        .select("*")
+        .order("nomor_tugas", { ascending: true }),
+      supabase
+        .from("log_asistensi")
+        .select("*")
+        .order("id", { ascending: false }),
+      supabase.from("kehadiran").select("*"),
+    ]);
 
-      if (resSiswa.data) setDaftarSiswa(resSiswa.data);
+    if (resSiswa.data) setDaftarSiswa(resSiswa.data);
 
-      if (resTugas.data) {
-        setDaftarTugas(
-          resTugas.data.map((t) => ({
-            nomorTugas: t.nomor_tugas,
-            materi: t.materi,
-          }))
-        );
-      }
+    if (resTugas.data) {
+      setDaftarTugas(
+        resTugas.data.map((t) => ({
+          nomorTugas: t.nomor_tugas,
+          materi: t.materi,
+        }))
+      );
+    }
 
-      if (resAsistensi.data) {
-        setDataAsistensi(
-          resAsistensi.data.map((a) => ({
-            id: a.id,
-            siswaId: a.siswa_id,
-            namaSiswa: a.nama_siswa,
-            kelas: a.kelas,
-            tugasKe: a.tugas_ke,
-            materi: a.materi,
-            tglPengajuan: a.tgl_pengajuan,
-            tglPeriksa: a.tgl_periksa || "-",
-            responGuru: a.respon_guru || "Menunggu Respon",
-            status: a.status || "-",
-            nilaiHuruf: a.nilai_huruf || "-",
-            nilaiAngka: a.nilai_angka ?? "-",
-            catatanGuru: a.catatan_guru || "-",
-          }))
-        );
-      }
+    if (resAsistensi.data) {
+      setDataAsistensi(
+        resAsistensi.data.map((a) => ({
+          id: a.id,
+          siswaId: a.siswa_id,
+          namaSiswa: a.nama_siswa,
+          kelas: a.kelas,
+          tugasKe: a.tugas_ke,
+          materi: a.materi,
+          tglPengajuan: a.tgl_pengajuan,
+          tglPeriksa: a.tgl_periksa || "-",
+          responGuru: a.respon_guru || "Menunggu Respon",
+          status: a.status || "-",
+          nilaiHuruf: a.nilai_huruf || "-",
+          nilaiAngka: a.nilai_angka ?? "-",
+          catatanGuru: a.catatan_guru || "-",
+        }))
+      );
+    }
 
-      if (resKehadiran.data) {
-        setDataKehadiran(
-          resKehadiran.data.map((k) => ({
-            id: k.id,
-            siswaId: k.siswa_id,
-            tanggal: k.tanggal,
-            status: k.status,
-          }))
-        );
-      }
-      setLoading(false);
-    };
-
-    ambilData();
+    if (resKehadiran.data) {
+      setDataKehadiran(
+        resKehadiran.data.map((k) => ({
+          id: k.id,
+          siswaId: k.siswa_id,
+          tanggal: k.tanggal,
+          status: k.status,
+        }))
+      );
+    }
+    if (tampilkanLoading) setLoading(false);
   }, []);
 
+  useEffect(() => {
+    ambilData(true);
+
+    // Dengarkan perubahan realtime dari Supabase
+    const channel = supabase
+      .channel("realtime-guru")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "log_asistensi" },
+        () => ambilData(false)
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "kehadiran" },
+        () => ambilData(false)
+      )
+      .subscribe();
+
+    // Cadangan sinkron otomatis tiap 5 detik jika koneksi realtime terputus
+    const interval = setInterval(() => ambilData(false), 5000);
+
+    return () => {
+      supabase.removeChannel(channel);
+      clearInterval(interval);
+    };
+  }, [ambilData]);
   const handleSimpanValidasi = async (
     id: number,
     status: "Belum Tuntas" | "Tuntas",
@@ -111,21 +132,7 @@ export default function HalamanGuru() {
       return;
     }
 
-    setDataAsistensi(
-      dataAsistensi.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              tglPeriksa: tglHariIni,
-              responGuru: "Sudah Direspon",
-              status,
-              nilaiHuruf: nilaiHurufFinal,
-              nilaiAngka: nilaiAngkaFinal,
-              catatanGuru: catatanFinal,
-            }
-          : item
-      )
-    );
+    await ambilData(false);
   };
 
   const handleCekPinGuru = (e: React.FormEvent) => {
@@ -138,6 +145,7 @@ export default function HalamanGuru() {
       setErrorPin("PIN Guru salah! Silakan coba lagi.");
     }
   };
+
   return (
     <div className="min-h-screen bg-slate-100 p-4 md:p-8 text-slate-800">
       <div className="max-w-6xl mx-auto">
@@ -147,7 +155,8 @@ export default function HalamanGuru() {
               PANEL KONTROL GURU
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              Sistem Kontrol Asistensi Siswa & Guru
+              Sistem Kontrol Asistensi Siswa & Guru •{" "}
+              <span className="text-emerald-600 font-semibold">● Live Sync</span>
             </p>
           </div>
 
