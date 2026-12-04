@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { supabase } from "./supabase";
 import * as XLSX from "xlsx";
 import {
   Siswa,

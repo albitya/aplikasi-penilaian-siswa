@@ -39,14 +39,14 @@ export default function DeviceGuru({
   setDataKehadiran,
   onSimpanValidasi,
 }: Props) {
-  const [tabGuru, setTabGuru] = useState<
-    | "Siswa"
+   const [tabGuru, setTabGuru] = useState<
+    | "pengajuan"
     | "tuntas"
     | "kehadiran"
     | "nilai_akhir"
     | "siswa"
     | "penugasan"
-  >("Siswa");
+  >("siswa");
 
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
