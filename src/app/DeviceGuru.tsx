@@ -103,11 +103,13 @@ export default function DeviceGuru({
         .from("plotting_mengajar")
         .select("*")
         .eq("id_tp", aktif.id)
+        .eq("id_guru", guruAktif.id)
         .order("nama_mapel", { ascending: true });
 
       setListPlotting(dataPlot || []);
     }
   };
+
 
    useEffect(() => {
     loadDataAkademik();
@@ -670,16 +672,17 @@ export default function DeviceGuru({
               Daftar Pengajuan Menunggu Respon
             </h2>
           </div>
-          <div className="divide-y">
-            {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon")
-              .length === 0 ? (
-              <p className="p-6 text-sm text-slate-500 text-center">
-                Tidak ada pengajuan baru yang menunggu respon.
-              </p>
-            ) : (
-              dataAsistensi
-                .filter((d) => d.responGuru === "Menunggu Respon")
-                .map((item) => (
+        <div className="divide-y">
+         {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon")
+           .length === 0 ? (
+           <p className="p-6 text-sm text-slate-500 text-center">
+             Tidak ada pengajuan baru yang menunggu respon.
+           </p>
+         ) : (
+           asistensiTerfilterMapel
+             .filter((d) => d.responGuru === "Menunggu Respon")
+             .map((item) => (
+
                   <div key={item.id} className="p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                       <div>
