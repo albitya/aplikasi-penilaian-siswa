@@ -1,14 +1,19 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabase';
-import { TahunPelajaran, PlottingMengajar } from './types';
+import { TahunPelajaran, PlottingMengajar, DataGuru } from './types';
 
 interface Props {
+  guruAktif: DataGuru;
   tpAktif: TahunPelajaran | null;
   onUpdateAkademik: () => void;
 }
 
-export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Props) {
+export default function TabPengaturanAkademik({
+  guruAktif,
+  tpAktif,
+  onUpdateAkademik,
+}: Props) {
   const [listTp, setListTp] = useState<TahunPelajaran[]>([]);
   const [tpLokal, setTpLokal] = useState<TahunPelajaran | null>(tpAktif);
   const [namaTpBaru, setNamaTpBaru] = useState('');
@@ -20,16 +25,21 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
   const [kelasManual, setKelasManual] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // State Ubah PIN & Kelola Guru (Admin)
+  const [pinBaru, setPinBaru] = useState('');
+  const [konfirmasiPinBaru, setKonfirmasiPinBaru] = useState('');
+  const [listGuru, setListGuru] = useState<DataGuru[]>([]);
+  const [kodeGuruBaru, setKodeGuruBaru] = useState('');
+  const [namaGuruBaru, setNamaGuruBaru] = useState('');
+  const [pinGuruBaru, setPinGuruBaru] = useState('123456');
+
   const fetchData = async (targetTpId?: string) => {
     const { data: dataTp, error: errTp } = await supabase
       .from('tahun_pelajaran')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (errTp) {
-      console.error('Error TP:', errTp.message);
-      return;
-    }
+    if (errTp) return;
 
     const daftarTp = dataTp || [];
     setListTp(daftarTp);
@@ -48,10 +58,10 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
         .from('plotting_mengajar')
         .select('*')
         .eq('id_tp', aktif.id)
+        .eq('id_guru', guruAktif.id)
         .order('nama_mapel', { ascending: true });
       setListPlotting(dataPlot || []);
 
-      // Gabungkan daftar kelas dari rombel_siswa dan tabel siswa lama
       const { data: dataRombel } = await supabase
         .from('rombel_siswa')
         .select('nama_kelas')
@@ -69,17 +79,24 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
 
       setDaftarKelasTersedia(Array.from(new Set(gabunganKelas)).sort());
     }
+
+    if (guruAktif.is_admin) {
+      const { data: dataSemuaGuru } = await supabase
+        .from('data_guru')
+        .select('*')
+        .order('created_at', { ascending: true });
+      if (dataSemuaGuru) setListGuru(dataSemuaGuru);
+    }
   };
 
   useEffect(() => {
     fetchData(tpAktif?.id);
-  }, [tpAktif]);
+  }, [tpAktif, guruAktif.id]);
 
-  const handleTambahTp = async (e: React.FormEvent) => {
+    const handleTambahTp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!namaTpBaru.trim()) return;
     setLoading(true);
-
     const jadikanAktifOtomatis = listTp.length === 0;
     const { data, error } = await supabase
       .from('tahun_pelajaran')
@@ -139,6 +156,7 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
     setLoading(true);
     const payload = kelasTerpilih.map((kelas) => ({
       id_tp: tpLokal.id,
+      id_guru: guruAktif.id,
       nama_mapel: namaMapelBaru.trim(),
       nama_kelas: kelas,
       is_sesi_aktif: false,
@@ -187,40 +205,20 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
     await fetchData(tpLokal?.id);
     onUpdateAkademik();
   };
-    // 7. Reset Nilai & Kehadiran per Plotting (Mapel & Kelas tertentu)
+
   const handleResetPerPlotting = async (item: PlottingMengajar) => {
     const konfirmasi = prompt(
-      `PERINGATAN: Semua data Kehadiran dan Nilai/Responsi untuk mapel "${item.nama_mapel}" kelas "${item.nama_kelas}" akan dihapus permanen.\n\nYA untuk melanjutkan:`
+      `PERINGATAN: Semua data Kehadiran dan Nilai untuk mapel "${item.nama_mapel}" kelas "${item.nama_kelas}" akan dihapus permanen.\n\nKetik YA untuk melanjutkan:`
     );
     if (konfirmasi !== 'YA') return;
 
     setLoading(true);
     await supabase.from('log_asistensi').delete().eq('id_plotting', item.id);
     await supabase.from('kehadiran').delete().eq('id_plotting', item.id);
-
     onUpdateAkademik();
     alert(`Data nilai & kehadiran untuk ${item.nama_mapel} (${item.nama_kelas}) berhasil di-reset!`);
     setLoading(false);
   };
-
-  // 8. Reset Semua Nilai & Kehadiran (Bersihkan Sisa Uji Coba)
-  const handleResetSemuaNilaiKehadiran = async () => {
-    const konfirmasi = prompt(
-      'BAHAYA: Seluruh data Kehadiran dan Nilai/Responsi di SEMUA mata pelajaran akan dihapus permanen (Data Siswa & Plotting Mapel tetap aman).\n\nApakah Anda yakin? YA untuk melanjutkan'
-    );
-    if (konfirmasi !== 'YA') return;
-
-    setLoading(true);
-    await supabase.from('log_asistensi').delete().neq('id', 0);
-    await supabase.from('kehadiran').delete().neq('id', 0);
-
-    onUpdateAkademik();
-    alert('Seluruh data nilai & kehadiran berhasil dibersihkan!');
-    setLoading(false);
-  };
-
-    const [pinBaru, setPinBaru] = useState('');
-  const [konfirmasiPinBaru, setKonfirmasiPinBaru] = useState('');
 
   const handleSimpanPinBaru = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,17 +234,49 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
 
     setLoading(true);
     const { error } = await supabase
-      .from('pengaturan_aplikasi')
-      .upsert({ kunci: 'pin_guru', nilai: bersih, updated_at: new Date().toISOString() });
+      .from('data_guru')
+      .update({ pin: bersih })
+      .eq('id', guruAktif.id);
 
     if (error) {
       alert('Gagal mengubah PIN Guru: ' + error.message);
     } else {
       setPinBaru('');
       setKonfirmasiPinBaru('');
-      alert('PIN Guru berhasil diubah! Gunakan PIN baru ini saat login berikutnya.');
+      alert(`PIN untuk akun ${guruAktif.nama_guru} berhasil diubah!`);
     }
     setLoading(false);
+  };
+
+  const handleTambahAkunGuru = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kodeGuruBaru.trim() || !namaGuruBaru.trim() || !pinGuruBaru.trim()) return;
+    setLoading(true);
+    const { error } = await supabase.from('data_guru').insert([
+      {
+        kode_guru: kodeGuruBaru.trim().toLowerCase(),
+        nama_guru: namaGuruBaru.trim(),
+        pin: pinGuruBaru.trim(),
+        is_admin: false,
+      },
+    ]);
+    if (error) {
+      alert('Gagal menambah akun guru (kode sudah dipakai): ' + error.message);
+    } else {
+      setKodeGuruBaru('');
+      setNamaGuruBaru('');
+      setPinGuruBaru('123456');
+      await fetchData(tpLokal?.id);
+      alert('Akun guru baru berhasil ditambahkan!');
+    }
+    setLoading(false);
+  };
+
+  const handleHapusAkunGuru = async (g: DataGuru) => {
+    if (g.id === guruAktif.id) return;
+    if (!confirm(`Hapus akun guru "${g.nama_guru}" (${g.kode_guru})?`)) return;
+    await supabase.from('data_guru').delete().eq('id', g.id);
+    await fetchData(tpLokal?.id);
   };
 
     return (
@@ -266,47 +296,43 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
             disabled={loading}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
           >
-            {loading ? '...' : 'Tambah'}
+            Tambah
           </button>
         </form>
 
         <div className="space-y-2">
-          {listTp.length === 0 ? (
-            <p className="text-xs text-slate-400">Belum ada Tahun Pelajaran. Silakan tambah di atas.</p>
-          ) : (
-            listTp.map((tp) => (
-              <div
-                key={tp.id}
-                className={`flex items-center justify-between p-3 rounded-lg border ${
-                  tp.is_active ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <div>
-                  <span className="font-semibold text-sm text-slate-800">{tp.nama_tp}</span>
-                  {tp.is_active && (
-                    <span className="ml-2 text-xs bg-emerald-600 text-white px-2 py-0.5 rounded-full">
-                      Aktif (Default Siswa)
-                    </span>
-                  )}
-                </div>
-                {!tp.is_active && (
-                  <button
-                    onClick={() => handleSetAktifTp(tp.id)}
-                    className="text-xs bg-white border border-slate-300 px-3 py-1 rounded hover:bg-slate-100"
-                  >
-                    Jadikan Aktif
-                  </button>
+          {listTp.map((tp) => (
+            <div
+              key={tp.id}
+              className={`flex items-center justify-between p-3 rounded-lg border ${
+                tp.is_active ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <div>
+                <span className="font-semibold text-sm text-slate-800">{tp.nama_tp}</span>
+                {tp.is_active && (
+                  <span className="ml-2 text-xs bg-emerald-600 text-white px-2 py-0.5 rounded-full">
+                    Aktif
+                  </span>
                 )}
               </div>
-            ))
-          )}
+              {!tp.is_active && (
+                <button
+                  onClick={() => handleSetAktifTp(tp.id)}
+                  className="text-xs bg-white border border-slate-300 px-3 py-1 rounded hover:bg-slate-100"
+                >
+                  Jadikan Aktif
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
         <h2 className="text-lg font-bold text-slate-800 mb-1">2. Plotting Mapel & Kelas</h2>
         <p className="text-xs text-slate-500 mb-4">
-          Tahun Terpilih: <strong className="text-blue-700">{tpLokal?.nama_tp || 'Belum ada TP'}</strong>
+          Guru: <strong>{guruAktif.nama_guru}</strong> • TP: <strong className="text-blue-700">{tpLokal?.nama_tp || '-'}</strong>
         </p>
 
         <form onSubmit={handleSimpanPlotting} className="space-y-3 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
@@ -323,7 +349,7 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pilih Kelas untuk Mapel Ini (Klik tombol kelas hingga biru):
+              Pilih Kelas untuk Mapel Ini:
             </label>
             <div className="flex flex-wrap gap-2 mb-2">
               {daftarKelasTersedia.map((kls) => (
@@ -363,13 +389,13 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-emerald-700 disabled:opacity-50"
+            className="w-full bg-emerald-600 text-white py-2 rounded-lg text-sm font-semibold hover:bg-emerald-700"
           >
-            {loading ? 'Menyimpan...' : 'Simpan Plotting Mapel & Kelas'}
+            Simpan Plotting Mapel & Kelas
           </button>
         </form>
 
-        <h3 className="text-sm font-bold text-slate-700 mb-2">Daftar Mapel & Kelas Terdaftar</h3>
+        <h3 className="text-sm font-bold text-slate-700 mb-2">Daftar Mapel & Kelas Anda</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -384,7 +410,7 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
               {listPlotting.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-4 text-center text-slate-400">
-                    Belum ada plotting mapel di tahun pelajaran ini.
+                    Belum ada plotting mapel Anda di tahun pelajaran ini.
                   </td>
                 </tr>
               ) : (
@@ -404,7 +430,13 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
                         {item.is_sesi_aktif ? '● LIVE AKTIF' : 'Aktifkan Sesi'}
                       </button>
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="py-2 text-right space-x-2">
+                      <button
+                        onClick={() => handleResetPerPlotting(item)}
+                        className="text-amber-600 hover:underline"
+                      >
+                        Reset Nilai
+                      </button>
                       <button
                         onClick={() => handleHapusPlotting(item.id)}
                         className="text-red-500 hover:underline"
@@ -418,52 +450,12 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
             </tbody>
           </table>
         </div>
-            {/* BAGIAN 3: ZONA RESET DATA UJI COBA */}
-      <div className="md:col-span-2 bg-rose-50/70 p-6 rounded-xl shadow-sm border border-rose-200">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-          <div>
-            <h2 className="text-lg font-bold text-rose-900">3. Reset Data Nilai & Kehadiran</h2>
-            <p className="text-xs text-rose-700">
-              Gunakan fitur ini untuk membersihkan data sisa uji coba. Data Master Siswa, Tahun Pelajaran, dan Plotting Mapel tidak akan terhapus.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={handleResetSemuaNilaiKehadiran}
-            disabled={loading}
-            className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm shrink-0"
-          >
-            ⚠ Reset Semua Nilai & Kehadiran
-          </button>
-        </div>
-
-        {listPlotting.length > 0 && (
-          <div className="bg-white p-4 rounded-lg border border-rose-200">
-            <p className="text-xs font-semibold text-slate-700 mb-2">
-              Atau Reset Khusus Satu Mapel & Kelas Saja:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {listPlotting.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleResetPerPlotting(item)}
-                  disabled={loading}
-                  className="text-xs bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 px-3 py-1.5 rounded-lg font-medium transition"
-                >
-                  Reset: {item.nama_mapel} ({item.nama_kelas})
-                </button>
-              ))}
-            </div>
-          </div>
-               )}
       </div>
 
-      {/* BAGIAN 4: KEAMANAN & UBAH PIN GURU */}
       <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h2 className="text-lg font-bold text-slate-800 mb-1">4. Keamanan & Ubah PIN Guru</h2>
+        <h2 className="text-lg font-bold text-slate-800 mb-1">3. Keamanan & Ubah PIN ({guruAktif.nama_guru})</h2>
         <p className="text-xs text-slate-500 mb-4">
-          Ubah PIN akses untuk membuka Panel Kontrol Guru. Pastikan Anda mencatat PIN baru dengan baik.
+          PIN ini berlaku khusus untuk akun Anda sendiri dan tidak memengaruhi akun guru lain.
         </p>
 
         <form onSubmit={handleSimpanPinBaru} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
@@ -500,8 +492,88 @@ export default function TabPengaturanAkademik({ tpAktif, onUpdateAkademik }: Pro
           </button>
         </form>
       </div>
+
+      {guruAktif.is_admin && (
+        <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-blue-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-1">4. Kelola Akun Rekan Guru (Khusus Admin)</h2>
+          <p className="text-xs text-slate-500 mb-4">
+            Tambahkan akun login untuk rekan guru lain agar masing-masing dapat mengelola mata pelajaran dan PIN-nya sendiri.
+          </p>
+
+          <form onSubmit={handleTambahAkunGuru} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <input
+              type="text"
+              placeholder="Kode Login (mis: budi)"
+              value={kodeGuruBaru}
+              onChange={(e) => setKodeGuruBaru(e.target.value)}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+              required
+            />
+            <input
+              type="text"
+              placeholder="Nama Lengkap & Gelar"
+              value={namaGuruBaru}
+              onChange={(e) => setNamaGuruBaru(e.target.value)}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+              required
+            />
+            <input
+              type="text"
+              placeholder="PIN Awal (mis: 123456)"
+              value={pinGuruBaru}
+              onChange={(e) => setPinGuruBaru(e.target.value)}
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+              required
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+            >
+              + Tambah Guru
+            </button>
+          </form>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2">Kode Login</th>
+                  <th className="py-2">Nama Guru</th>
+                  <th className="py-2">Peran</th>
+                  <th className="py-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listGuru.map((g) => (
+                  <tr key={g.id} className="border-b border-slate-100">
+                    <td className="py-2 font-bold text-blue-700">{g.kode_guru}</td>
+                    <td className="py-2 font-medium text-slate-800">{g.nama_guru}</td>
+                    <td className="py-2">
+                      {g.is_admin ? (
+                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Admin Utama</span>
+                      ) : (
+                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">Guru Mapel</span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right">
+                      {!g.is_admin && (
+                        <button
+                          type="button"
+                          onClick={() => handleHapusAkunGuru(g)}
+                          className="text-rose-600 hover:underline font-medium"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
-  
-      </div>
   );
 }

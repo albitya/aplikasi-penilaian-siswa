@@ -69,9 +69,9 @@ export default function DeviceSiswa({
       const kelasFix = rombel?.nama_kelas || targetSiswa.kelas;
       setKelasAktifSiswa(kelasFix);
 
-      const { data: listPlot } = await supabase
+            const { data: listPlot } = await supabase
         .from("plotting_mengajar")
-        .select("*")
+        .select("*, data_guru(nama_guru)")
         .eq("id_tp", tp.id)
         .eq("nama_kelas", kelasFix)
         .order("nama_mapel", { ascending: true });
@@ -269,16 +269,21 @@ export default function DeviceSiswa({
           </button>
         </div>
 
-        {/* IDENTITAS MATA PELAJARAN (OTOMATIS SESUAI KELAS / SESI LIVE) */}
+                {/* IDENTITAS MATA PELAJARAN (OTOMATIS SESUAI KELAS / SESI LIVE) */}
         {mapelKelasSiswa.length > 0 && (
           <div className="pt-2 border-t border-blue-200/70">
             {sesiLiveAktif ? (
-              <div className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs flex items-center justify-between">
+              <div className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                 <span>
-                  Mata Pelajaran Aktif:{" "}
+                  Mapel Aktif:{" "}
                   <strong className="uppercase">{sesiLiveAktif.nama_mapel}</strong>
+                  {sesiLiveAktif.data_guru?.nama_guru && (
+                    <span className="ml-1.5 opacity-90">
+                      ({sesiLiveAktif.data_guru.nama_guru})
+                    </span>
+                  )}
                 </span>
-                <span className="bg-white/20 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                <span className="bg-white/20 px-2 py-0.5 rounded-full font-bold text-[10px] self-start sm:self-auto">
                   ● SESI LIVE
                 </span>
               </div>
@@ -293,13 +298,24 @@ export default function DeviceSiswa({
                       key={m.id}
                       type="button"
                       onClick={() => setPlottingTerpilih(m)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition text-left ${
                         plottingTerpilih?.id === m.id
                           ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                           : "bg-white text-blue-800 border-blue-200 hover:bg-blue-100"
                       }`}
                     >
-                      {m.nama_mapel}
+                      <div>{m.nama_mapel}</div>
+                      {m.data_guru?.nama_guru && (
+                        <div
+                          className={`text-[10px] font-normal ${
+                            plottingTerpilih?.id === m.id
+                              ? "text-blue-100"
+                              : "text-slate-500"
+                          }`}
+                        >
+                          Guru: {m.data_guru.nama_guru}
+                        </div>
+                      )}
                     </button>
                   ))}
                 </div>
@@ -307,6 +323,7 @@ export default function DeviceSiswa({
             )}
           </div>
         )}
+
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">

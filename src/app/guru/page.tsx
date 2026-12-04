@@ -2,16 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "../supabase";
-import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "../types";
+import { Siswa, Penugasan, LogAsistensi, Kehadiran, DataGuru } from "../types";
 import DeviceGuru from "../DeviceGuru";
 
-
-
 export default function HalamanGuru() {
-  const [guruTerverifikasi, setGuruTerverifikasi] = useState(false);
-  const [pinGuruAktif, setPinGuruAktif] = useState("123456");
+  const [guruAktif, setGuruAktif] = useState<DataGuru | null>(null);
+  const [kodeGuruInput, setKodeGuruInput] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [errorPin, setErrorPin] = useState("");
+  const [sedangCekLogin, setSedangCekLogin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [daftarSiswa, setDaftarSiswa] = useState<Siswa[]>([]);
@@ -36,15 +35,17 @@ export default function HalamanGuru() {
 
     if (resSiswa.data) setDaftarSiswa(resSiswa.data);
 
-    if (resTugas.data) {
+        if (resTugas.data) {
       setDaftarTugas(
         resTugas.data.map((t) => ({
+          id: t.id,
           nomorTugas: t.nomor_tugas,
           materi: t.materi,
           idPlotting: t.id_plotting || null,
         }))
       );
     }
+
 
     if (resAsistensi.data) {
       setDataAsistensi(
@@ -83,16 +84,7 @@ export default function HalamanGuru() {
 
   useEffect(() => {
     ambilData(true);
-    supabase
-      .from("pengaturan_aplikasi")
-      .select("nilai")
-      .eq("kunci", "pin_guru")
-      .single()
-      .then(({ data }) => {
-        if (data?.nilai) {
-          setPinGuruAktif(data.nilai);
-        }
-      });
+
     const channel = supabase
       .channel("realtime-guru")
       .on(
@@ -115,7 +107,7 @@ export default function HalamanGuru() {
     };
   }, [ambilData]);
 
-  const handleSimpanValidasi = async (
+    const handleSimpanValidasi = async (
     id: number,
     status: "Belum Tuntas" | "Tuntas",
     nilaiHuruf: string,
@@ -146,15 +138,31 @@ export default function HalamanGuru() {
 
     await ambilData(false);
   };
-    const handleCekPinGuru = (e: React.FormEvent) => {
+
+  const handleLoginGuru = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === pinGuruAktif) {
-      setGuruTerverifikasi(true);
-      setErrorPin("");
-      setPinInput("");
-    } else {
-      setErrorPin("PIN Guru salah! Silakan coba lagi.");
+    const kodeBersih = kodeGuruInput.trim().toLowerCase();
+    const pinBersih = pinInput.trim();
+    if (!kodeBersih || !pinBersih) return;
+
+    setSedangCekLogin(true);
+    const { data, error } = await supabase
+      .from("data_guru")
+      .select("*")
+      .eq("kode_guru", kodeBersih)
+      .eq("pin", pinBersih)
+      .single();
+
+    setSedangCekLogin(false);
+
+    if (error || !data) {
+      setErrorPin("Kode Guru atau PIN salah! Periksa kembali akun Anda.");
+      return;
     }
+
+    setGuruAktif(data);
+    setErrorPin("");
+    setPinInput("");
   };
 
   return (
@@ -166,22 +174,30 @@ export default function HalamanGuru() {
               PANEL KONTROL GURU
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              Sistem Kontrol Asistensi Siswa & Guru •{" "}
+              {guruAktif ? (
+                <>
+                  Guru Aktif:{" "}
+                  <strong className="text-slate-800">{guruAktif.nama_guru}</strong>{" "}
+                  ({guruAktif.kode_guru}) •{" "}
+                </>
+              ) : (
+                <>Sistem Kontrol Asistensi Siswa & Guru • </>
+              )}
               <span className="text-emerald-600 font-semibold">● Live Sync</span>
             </p>
           </div>
 
-          {guruTerverifikasi && (
+          {guruAktif && (
             <button
-              onClick={() => setGuruTerverifikasi(false)}
+              onClick={() => setGuruAktif(null)}
               className="w-full sm:w-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2 rounded-lg text-xs font-semibold transition"
             >
-              Kunci Panel Guru
+              Keluar / Kunci Panel
             </button>
           )}
         </div>
 
-        {!guruTerverifikasi ? (
+        {!guruAktif ? (
           <div className="max-w-md mx-auto mt-6">
             <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 space-y-5">
               <div className="text-center space-y-1.5">
@@ -192,12 +208,29 @@ export default function HalamanGuru() {
                   Login Kontrol Guru
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500">
-                  Masukkan <strong>PIN Guru</strong> untuk membuka panel kontrol
-                  penilaian dan kehadiran.
+                  Masukkan <strong>Kode Guru</strong> dan <strong>PIN</strong> Anda
+                  untuk membuka panel penilaian.
                 </p>
               </div>
 
-              <form onSubmit={handleCekPinGuru} className="space-y-4">
+              <form onSubmit={handleLoginGuru} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Kode / Username Guru
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: akbar"
+                    value={kodeGuruInput}
+                    onChange={(e) => {
+                      setKodeGuruInput(e.target.value);
+                      if (errorPin) setErrorPin("");
+                    }}
+                    className="w-full border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 rounded-xl px-4 py-3 text-base font-medium text-slate-900 outline-none transition"
+                    required
+                  />
+                </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     PIN Akses Guru
@@ -224,9 +257,10 @@ export default function HalamanGuru() {
 
                 <button
                   type="submit"
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl text-sm shadow-sm transition"
+                  disabled={sedangCekLogin}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl text-sm shadow-sm transition disabled:opacity-50"
                 >
-                  Masuk Panel Guru
+                  {sedangCekLogin ? "Memeriksa Akun..." : "Masuk Panel Guru"}
                 </button>
               </form>
             </div>
@@ -237,6 +271,7 @@ export default function HalamanGuru() {
           </div>
         ) : (
           <DeviceGuru
+            guruAktif={guruAktif}
             daftarSiswa={daftarSiswa}
             setDaftarSiswa={setDaftarSiswa}
             daftarTugas={daftarTugas}

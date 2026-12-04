@@ -11,11 +11,13 @@ import {
   KONVERSI_NILAI,
   TahunPelajaran,
   PlottingMengajar,
+  DataGuru,
 } from "./types";
 import TabKehadiranNilai from "./TabKehadiranNilai";
 import TabPengaturanAkademik from "./TabPengaturanAkademik";
 
 type Props = {
+  guruAktif: DataGuru;
   daftarSiswa: Siswa[];
   setDaftarSiswa: React.Dispatch<React.SetStateAction<Siswa[]>>;
   daftarTugas: Penugasan[];
@@ -33,6 +35,7 @@ type Props = {
 };
 
 export default function DeviceGuru({
+  guruAktif,
   daftarSiswa,
   setDaftarSiswa,
   daftarTugas,
@@ -42,6 +45,7 @@ export default function DeviceGuru({
   setDataKehadiran,
   onSimpanValidasi,
 }: Props) {
+
   const [tabGuru, setTabGuru] = useState<
     | "pengajuan"
     | "tuntas"
@@ -105,9 +109,9 @@ export default function DeviceGuru({
     }
   };
 
-  useEffect(() => {
+   useEffect(() => {
     loadDataAkademik();
-  }, []);
+  }, [guruAktif.id]);
 
   // Daftar Mapel unik pada Tahun Pelajaran terpilih
   const daftarMapelUnik = Array.from(
@@ -125,7 +129,10 @@ export default function DeviceGuru({
     )
   ).sort();
 
-    // Semua ID Plotting yang cocok dengan Mapel & Kelas yang dipilih di header
+  // Semua ID Plotting milik guru ini
+  const semuaIdsMilikGuru = listPlotting.map((p) => p.id);
+
+  // Semua ID Plotting yang cocok dengan Mapel & Kelas yang dipilih di header
   const idsPlottingTerfilter = listPlotting
     .filter(
       (p) =>
@@ -135,22 +142,23 @@ export default function DeviceGuru({
     )
     .map((p) => p.id);
 
-  // Filter Penugasan & Asistensi agar tidak tercampur antar-mapel
+  // Filter Penugasan & Asistensi khusus milik guru ini & mapel terpilih
   const tugasTerfilterMapel = daftarTugas.filter((t) =>
-    mapelTerpilih === "Semua"
-      ? true
-      : t.idPlotting
-      ? idsPlottingTerfilter.includes(t.idPlotting)
+    t.idPlotting
+      ? mapelTerpilih === "Semua"
+        ? semuaIdsMilikGuru.includes(t.idPlotting)
+        : idsPlottingTerfilter.includes(t.idPlotting)
       : false
   );
 
   const asistensiTerfilterMapel = dataAsistensi.filter((a) =>
-    mapelTerpilih === "Semua"
-      ? true
-      : a.idPlotting
-      ? idsPlottingTerfilter.includes(a.idPlotting)
+    a.idPlotting
+      ? mapelTerpilih === "Semua"
+        ? semuaIdsMilikGuru.includes(a.idPlotting)
+        : idsPlottingTerfilter.includes(a.idPlotting)
       : false
   );
+
 
   // Objek plotting aktif (jika Mapel & Kelas spesifik sudah dipilih)
   const plottingAktifSaatIni = listPlotting.find(
@@ -363,7 +371,7 @@ export default function DeviceGuru({
     alert("Data siswa berhasil dihapus!");
   };
 
-    const handleTambahTugas = async (e: React.FormEvent) => {
+      const handleTambahTugas = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!materiTugasBaru.trim()) return;
     if (!plottingAktifSaatIni) {
@@ -372,20 +380,22 @@ export default function DeviceGuru({
       );
       return;
     }
-    if (
-      tugasTerfilterMapel.some((t) => t.nomorTugas === nomorTugasBaru)
-    ) {
+    if (tugasTerfilterMapel.some((t) => t.nomorTugas === nomorTugasBaru)) {
       alert("Nomor tugas tersebut sudah ada di mapel & kelas ini!");
       return;
     }
 
-    const { error } = await supabase.from("penugasan").insert([
-      {
-        nomor_tugas: nomorTugasBaru,
-        materi: materiTugasBaru.trim(),
-        id_plotting: plottingAktifSaatIni.id,
-      },
-    ]);
+    const { data, error } = await supabase
+      .from("penugasan")
+      .insert([
+        {
+          nomor_tugas: nomorTugasBaru,
+          materi: materiTugasBaru.trim(),
+          id_plotting: plottingAktifSaatIni.id,
+        },
+      ])
+      .select()
+      .single();
 
     if (error) {
       alert("Gagal menyimpan penugasan: " + error.message);
@@ -396,6 +406,7 @@ export default function DeviceGuru({
       [
         ...daftarTugas,
         {
+          id: data?.id,
           nomorTugas: nomorTugasBaru,
           materi: materiTugasBaru.trim(),
           idPlotting: plottingAktifSaatIni.id,
@@ -409,13 +420,18 @@ export default function DeviceGuru({
     );
   };
 
-  const handleSimpanEditTugas = async (nomor: number) => {
+  const handleSimpanEditTugas = async (tugasTarget: Penugasan) => {
     if (!editMateriTugas.trim()) return;
 
-    const { error } = await supabase
+    const query = supabase
       .from("penugasan")
-      .update({ materi: editMateriTugas.trim() })
-      .eq("nomor_tugas", nomor);
+      .update({ materi: editMateriTugas.trim() });
+
+    const { error } = tugasTarget.id
+      ? await query.eq("id", tugasTarget.id)
+      : await query
+          .eq("nomor_tugas", tugasTarget.nomorTugas)
+          .eq("id_plotting", tugasTarget.idPlotting || "");
 
     if (error) {
       alert("Gagal mengubah penugasan: " + error.message);
@@ -424,29 +440,41 @@ export default function DeviceGuru({
 
     setDaftarTugas(
       daftarTugas.map((t) =>
-        t.nomorTugas === nomor ? { ...t, materi: editMateriTugas.trim() } : t
+        (tugasTarget.id ? t.id === tugasTarget.id : t.nomorTugas === tugasTarget.nomorTugas && t.idPlotting === tugasTarget.idPlotting)
+          ? { ...t, materi: editMateriTugas.trim() }
+          : t
       )
     );
     setEditNomorTugas(null);
     setEditMateriTugas("");
   };
 
-  const handleHapusTugas = async (nomor: number) => {
-    if (!confirm(`Yakin ingin menghapus Tugas ${nomor}?`)) return;
+  const handleHapusTugas = async (tugasTarget: Penugasan) => {
+    if (!confirm(`Yakin ingin menghapus Tugas ${tugasTarget.nomorTugas} (${tugasTarget.materi})?`))
+      return;
 
-    const { error } = await supabase
-      .from("penugasan")
-      .delete()
-      .eq("nomor_tugas", nomor);
+    const query = supabase.from("penugasan").delete();
+
+    const { error } = tugasTarget.id
+      ? await query.eq("id", tugasTarget.id)
+      : await query
+          .eq("nomor_tugas", tugasTarget.nomorTugas)
+          .eq("id_plotting", tugasTarget.idPlotting || "");
 
     if (error) {
       alert("Gagal menghapus penugasan: " + error.message);
       return;
     }
 
-    setDaftarTugas(daftarTugas.filter((t) => t.nomorTugas !== nomor));
+    setDaftarTugas(
+      daftarTugas.filter((t) =>
+        tugasTarget.id
+          ? t.id !== tugasTarget.id
+          : !(t.nomorTugas === tugasTarget.nomorTugas && t.idPlotting === tugasTarget.idPlotting)
+      )
+    );
   };
-
+  
   return (
     <div className="space-y-6">
       {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
@@ -612,12 +640,14 @@ export default function DeviceGuru({
         </button>
       </div>
 
-      {tabGuru === "akademik" && (
+            {tabGuru === "akademik" && (
         <TabPengaturanAkademik
+          guruAktif={guruAktif}
           tpAktif={tpTerpilih}
           onUpdateAkademik={() => loadDataAkademik(tpTerpilih?.id)}
         />
       )}
+
 
             {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
         <TabKehadiranNilai
@@ -1045,60 +1075,83 @@ export default function DeviceGuru({
                     <th className="p-3 w-36 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y">
-                  {tugasTerfilterMapel.map((t) => (
-                    <tr key={t.nomorTugas}>
-                      <td className="p-3 font-medium">Tugas {t.nomorTugas}</td>
-                      <td className="p-3">
-                        {editNomorTugas === t.nomorTugas ? (
-                          <input
-                            type="text"
-                            value={editMateriTugas}
-                            onChange={(e) => setEditMateriTugas(e.target.value)}
-                            className="w-full border rounded px-2 py-1 text-sm bg-white"
-                          />
-                        ) : (
-                          t.materi
-                        )}
-                      </td>
-                      <td className="p-3 text-right space-x-2">
-                        {editNomorTugas === t.nomorTugas ? (
-                          <>
-                            <button
-                              onClick={() => handleSimpanEditTugas(t.nomorTugas)}
-                              className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700"
-                            >
-                              Simpan
-                            </button>
-                            <button
-                              onClick={() => setEditNomorTugas(null)}
-                              className="text-xs text-slate-600 hover:underline"
-                            >
-                              Batal
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => {
-                                setEditNomorTugas(t.nomorTugas);
-                                setEditMateriTugas(t.materi);
-                              }}
-                              className="text-xs text-blue-600 hover:underline font-medium"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              onClick={() => handleHapusTugas(t.nomorTugas)}
-                              className="text-xs text-red-600 hover:underline font-medium"
-                            >
-                              Hapus
-                            </button>
-                          </>
-                        )}
+                                <tbody className="divide-y">
+                  {tugasTerfilterMapel.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-6 text-center text-slate-400">
+                        Belum ada penugasan untuk mata pelajaran & kelas Anda.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    tugasTerfilterMapel.map((t, index) => {
+                      const infoPlot = listPlotting.find(
+                        (p) => p.id === t.idPlotting
+                      );
+                      const kunciBaris = t.id || `${t.idPlotting}-${t.nomorTugas}-${index}`;
+
+                      return (
+                        <tr key={kunciBaris}>
+                          <td className="p-3 font-medium">Tugas {t.nomorTugas}</td>
+                          <td className="p-3">
+                            {editNomorTugas === t.nomorTugas &&
+                            (!t.idPlotting || t.idPlotting === plottingAktifSaatIni?.id || tugasTerfilterMapel.length === 1) ? (
+                              <input
+                                type="text"
+                                value={editMateriTugas}
+                                onChange={(e) => setEditMateriTugas(e.target.value)}
+                                className="w-full border rounded px-2 py-1 text-sm bg-white"
+                              />
+                            ) : (
+                              <div>
+                                <div className="font-medium text-slate-800">{t.materi}</div>
+                                {infoPlot && (
+                                  <div className="text-[11px] text-blue-600 font-medium">
+                                    {infoPlot.nama_mapel} • {infoPlot.nama_kelas}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3 text-right space-x-2">
+                            {editNomorTugas === t.nomorTugas ? (
+                              <>
+                                <button
+                                  onClick={() => handleSimpanEditTugas(t)}
+                                  className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700"
+                                >
+                                  Simpan
+                                </button>
+                                <button
+                                  onClick={() => setEditNomorTugas(null)}
+                                  className="text-xs text-slate-600 hover:underline"
+                                >
+                                  Batal
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setEditNomorTugas(t.nomorTugas);
+                                    setEditMateriTugas(t.materi);
+                                  }}
+                                  className="text-xs text-blue-600 hover:underline font-medium"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  onClick={() => handleHapusTugas(t)}
+                                  className="text-xs text-red-600 hover:underline font-medium"
+                                >
+                                  Hapus
+                                </button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>

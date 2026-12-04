@@ -6,6 +6,7 @@ export type Siswa = {
 };
 
 export type Penugasan = {
+  id?: string;
   nomorTugas: number;
   materi: string;
   idPlotting?: string | null;
@@ -83,7 +84,20 @@ export interface RombelSiswa {
 export interface PlottingMengajar {
   id: string;
   id_tp: string;
+  id_guru?: string | null;
   nama_mapel: string;
   nama_kelas: string;
   is_sesi_aktif: boolean;
+  data_guru?: {
+    nama_guru: string;
+  } | null;
 }
+
+export interface DataGuru {
+  id: string;
+  kode_guru: string;
+  nama_guru: string;
+  pin: string;
+  is_admin: boolean;
+}
+
