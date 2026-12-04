@@ -860,9 +860,9 @@ export default function DeviceGuru({
                   <th className="p-3">Catatan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
-                {dataAsistensi
-                  .filter((d) => d.status === "Tuntas")
+                         <tbody className="divide-y">
+             {asistensiTerfilterMapel
+               .filter((d) => d.status === "Tuntas")
                   .filter(
                     (d) =>
                       filterKelasTuntas === "Semua" ||
