@@ -1,12 +1,8 @@
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "GANTI_DENGAN_PACKAGE_ID_DARI_PWABUILDER",
-      "sha256_cert_fingerprints": [
-        "GANTI_DENGAN_SHA256_FINGERPRINT_DARI_PWABUILDER"
-      ]
-    }
-  }
-]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.aplikasi_penilaian_siswa.twa",
+        "sha256_cert_fingerprints": ["5B:1D:86:DA:60:B0:2B:D0:E7:F1:14:DA:5A:07:D5:B9:87:93:C3:5D:B1:2C:E3:BD:97:C8:8E:4B:1E:17:56:51"]
+      }
+    }]
