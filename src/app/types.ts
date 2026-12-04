@@ -8,6 +8,7 @@ export type Siswa = {
 export type Penugasan = {
   nomorTugas: number;
   materi: string;
+  idPlotting?: string | null;
 };
 
 export type LogAsistensi = {
@@ -24,6 +25,7 @@ export type LogAsistensi = {
   nilaiHuruf: string;
   nilaiAngka: number | string;
   catatanGuru: string;
+  idPlotting?: string | null;
 };
 
 export const KONVERSI_NILAI: Record<string, number> = {
@@ -42,6 +44,7 @@ export type Kehadiran = {
   siswaId: number;
   tanggal: string;
   status: "Hadir" | "Sakit" | "Izin" | "Alpa";
+  idPlotting?: string | null;
 };
 
 export function hitungNilaiHurufAkhir(rataRata: number): string {
@@ -54,4 +57,33 @@ export function hitungNilaiHurufAkhir(rataRata: number): string {
   if (rataRata >= 76) return "C";
   if (rataRata >= 75) return "C-";
   return "-";
+}
+
+export interface TahunPelajaran {
+  id: string;
+  nama_tp: string;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface MasterSiswa {
+  nisn: string;
+  nama_siswa: string;
+  status: 'Aktif' | 'Lulus';
+}
+
+export interface RombelSiswa {
+  id: string;
+  nisn: string;
+  id_tp: string;
+  nama_kelas: string;
+  master_siswa?: MasterSiswa;
+}
+
+export interface PlottingMengajar {
+  id: string;
+  id_tp: string;
+  nama_mapel: string;
+  nama_kelas: string;
+  is_sesi_aktif: boolean;
 }

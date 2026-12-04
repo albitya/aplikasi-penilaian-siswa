@@ -5,10 +5,11 @@ import { supabase } from "../supabase";
 import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "../types";
 import DeviceGuru from "../DeviceGuru";
 
-const PIN_GURU = "123456";
+
 
 export default function HalamanGuru() {
   const [guruTerverifikasi, setGuruTerverifikasi] = useState(false);
+  const [pinGuruAktif, setPinGuruAktif] = useState("123456");
   const [pinInput, setPinInput] = useState("");
   const [errorPin, setErrorPin] = useState("");
   const [loading, setLoading] = useState(true);
@@ -40,6 +41,7 @@ export default function HalamanGuru() {
         resTugas.data.map((t) => ({
           nomorTugas: t.nomor_tugas,
           materi: t.materi,
+          idPlotting: t.id_plotting || null,
         }))
       );
     }
@@ -60,6 +62,7 @@ export default function HalamanGuru() {
           nilaiHuruf: a.nilai_huruf || "-",
           nilaiAngka: a.nilai_angka ?? "-",
           catatanGuru: a.catatan_guru || "-",
+          idPlotting: a.id_plotting || null,
         }))
       );
     }
@@ -71,6 +74,7 @@ export default function HalamanGuru() {
           siswaId: k.siswa_id,
           tanggal: k.tanggal,
           status: k.status,
+          idPlotting: k.id_plotting || null,
         }))
       );
     }
@@ -79,8 +83,16 @@ export default function HalamanGuru() {
 
   useEffect(() => {
     ambilData(true);
-
-    // Dengarkan perubahan realtime dari Supabase
+    supabase
+      .from("pengaturan_aplikasi")
+      .select("nilai")
+      .eq("kunci", "pin_guru")
+      .single()
+      .then(({ data }) => {
+        if (data?.nilai) {
+          setPinGuruAktif(data.nilai);
+        }
+      });
     const channel = supabase
       .channel("realtime-guru")
       .on(
@@ -95,7 +107,6 @@ export default function HalamanGuru() {
       )
       .subscribe();
 
-    // Cadangan sinkron otomatis tiap 5 detik jika koneksi realtime terputus
     const interval = setInterval(() => ambilData(false), 5000);
 
     return () => {
@@ -103,6 +114,7 @@ export default function HalamanGuru() {
       clearInterval(interval);
     };
   }, [ambilData]);
+
   const handleSimpanValidasi = async (
     id: number,
     status: "Belum Tuntas" | "Tuntas",
@@ -134,10 +146,9 @@ export default function HalamanGuru() {
 
     await ambilData(false);
   };
-
-  const handleCekPinGuru = (e: React.FormEvent) => {
+    const handleCekPinGuru = (e: React.FormEvent) => {
     e.preventDefault();
-    if (pinInput.trim() === PIN_GURU) {
+    if (pinInput.trim() === pinGuruAktif) {
       setGuruTerverifikasi(true);
       setErrorPin("");
       setPinInput("");

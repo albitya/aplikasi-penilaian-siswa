@@ -45,6 +45,7 @@ export default function HalamanUtama() {
         resTugas.data.map((t) => ({
           nomorTugas: t.nomor_tugas,
           materi: t.materi,
+          idPlotting: t.id_plotting || null,
         }))
       );
     }
@@ -65,6 +66,7 @@ export default function HalamanUtama() {
           nilaiHuruf: a.nilai_huruf || "-",
           nilaiAngka: a.nilai_angka ?? "-",
           catatanGuru: a.catatan_guru || "-",
+          idPlotting: a.id_plotting || null,
         }))
       );
     }
@@ -76,12 +78,12 @@ export default function HalamanUtama() {
           siswaId: k.siswa_id,
           tanggal: k.tanggal,
           status: k.status,
+          idPlotting: k.id_plotting || null,
         }))
       );
     }
     if (tampilkanLoading) setLoading(false);
   }, []);
-
   useEffect(() => {
     if (!cekDomainSelesai || isDomainGuru) return;
 
@@ -104,6 +106,11 @@ export default function HalamanUtama() {
         { event: "*", schema: "public", table: "penugasan" },
         () => ambilData(false)
       )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "plotting_mengajar" },
+        () => ambilData(false)
+      )
       .subscribe();
 
     const interval = setInterval(() => ambilData(false), 5000);
@@ -113,6 +120,7 @@ export default function HalamanUtama() {
       clearInterval(interval);
     };
   }, [cekDomainSelesai, isDomainGuru, ambilData]);
+
   const handleAjukan = async (pengajuanBaru: LogAsistensi) => {
     const { data, error } = await supabase
       .from("log_asistensi")
@@ -130,6 +138,7 @@ export default function HalamanUtama() {
           nilai_huruf: "-",
           nilai_angka: "-",
           catatan_guru: "-",
+          id_plotting: pengajuanBaru.idPlotting || null,
         },
       ])
       .select()

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 import * as XLSX from "xlsx";
 import {
@@ -18,6 +18,9 @@ type Props = {
   dataAsistensi: LogAsistensi[];
   dataKehadiran: Kehadiran[];
   setDataKehadiran: React.Dispatch<React.SetStateAction<Kehadiran[]>>;
+  idPlottingAktif?: string | null;
+  kelasHeader?: string;
+  namaMapelHeader?: string;
 };
 
 const MAP_KODE_KE_STATUS: Record<string, "Hadir" | "Sakit" | "Izin" | "Alpa"> = {
@@ -41,10 +44,19 @@ export default function TabKehadiranNilai({
   dataAsistensi,
   dataKehadiran,
   setDataKehadiran,
+  idPlottingAktif = null,
+  kelasHeader = "Semua",
+  namaMapelHeader = "Semua",
 }: Props) {
   const hariIni = new Date().toISOString().split("T")[0];
   const [bulanRekap, setBulanRekap] = useState(hariIni.slice(0, 7));
-  const [filterKelas, setFilterKelas] = useState("Semua");
+  const [filterKelas, setFilterKelas] = useState(kelasHeader || "Semua");
+
+  useEffect(() => {
+    if (kelasHeader) {
+      setFilterKelas(kelasHeader);
+    }
+  }, [kelasHeader]);
 
   const daftarKelasUnik = Array.from(
     new Set(daftarSiswa.map((s) => s.kelas))
@@ -54,7 +66,19 @@ export default function TabKehadiranNilai({
     (s) => filterKelas === "Semua" || s.kelas === filterKelas
   );
 
-  // Hitung jumlah hari dalam bulan yang dipilih
+  // Filter data kehadiran & tugas sesuai Mata Pelajaran/Plotting aktif
+  const kehadiranSesuaiMapel = dataKehadiran.filter((k) =>
+    idPlottingAktif ? k.idPlotting === idPlottingAktif : true
+  );
+
+  const tugasSesuaiMapel = daftarTugas.filter((t) =>
+    idPlottingAktif ? t.idPlotting === idPlottingAktif : true
+  );
+
+  const asistensiSesuaiMapel = dataAsistensi.filter((a) =>
+    idPlottingAktif ? a.idPlotting === idPlottingAktif : true
+  );
+
   const [tahunStr, bulanStr] = bulanRekap.split("-");
   const jumlahHari = new Date(
     Number(tahunStr),
@@ -63,10 +87,9 @@ export default function TabKehadiranNilai({
   ).getDate();
   const daftarTanggal = Array.from({ length: jumlahHari }, (_, i) => i + 1);
 
-  // Klik kotak tanggal untuk memutar status: - -> H -> S -> I -> A -> -
-    const handleKlikSelTanggal = async (siswaId: number, hariKe: number) => {
+  const handleKlikSelTanggal = async (siswaId: number, hariKe: number) => {
     const tglStr = `${bulanRekap}-${String(hariKe).padStart(2, "0")}`;
-    const cekAda = dataKehadiran.find(
+    const cekAda = kehadiranSesuaiMapel.find(
       (k) => k.siswaId === siswaId && k.tanggal === tglStr
     );
 
@@ -77,49 +100,61 @@ export default function TabKehadiranNilai({
     const kodeBaru = urutanKode[indeksBerikutnya];
 
     if (!kodeBaru) {
-      await supabase
-        .from("kehadiran")
-        .delete()
-        .match({ siswa_id: siswaId, tanggal: tglStr });
-
-      setDataKehadiran(
-        dataKehadiran.filter(
-          (k) => !(k.siswaId === siswaId && k.tanggal === tglStr)
-        )
-      );
+      if (cekAda) {
+        await supabase.from("kehadiran").delete().eq("id", cekAda.id);
+        setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
+      }
     } else {
       const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
-      const { data, error } = await supabase
-        .from("kehadiran")
-        .upsert(
-          { siswa_id: siswaId, tanggal: tglStr, status: statusBaru },
-          { onConflict: "siswa_id,tanggal" }
-        )
-        .select()
-        .single();
-
-      if (error) {
-        alert("Gagal menyimpan kehadiran: " + error.message);
-        return;
-      }
-
       if (cekAda) {
+        const { error } = await supabase
+          .from("kehadiran")
+          .update({ status: statusBaru })
+          .eq("id", cekAda.id);
+
+        if (error) {
+          alert("Gagal memperbarui kehadiran: " + error.message);
+          return;
+        }
         setDataKehadiran(
           dataKehadiran.map((k) =>
             k.id === cekAda.id ? { ...k, status: statusBaru } : k
           )
         );
-      } else if (data) {
-        setDataKehadiran([
-          ...dataKehadiran,
-          { id: data.id, siswaId, tanggal: tglStr, status: statusBaru },
-        ]);
+      } else {
+        const { data, error } = await supabase
+          .from("kehadiran")
+          .insert([
+            {
+              siswa_id: siswaId,
+              tanggal: tglStr,
+              status: statusBaru,
+              id_plotting: idPlottingAktif || null,
+            },
+          ])
+          .select()
+          .single();
+
+        if (error) {
+          alert("Gagal menyimpan kehadiran: " + error.message);
+          return;
+        }
+        if (data) {
+          setDataKehadiran([
+            ...dataKehadiran,
+            {
+              id: data.id,
+              siswaId,
+              tanggal: tglStr,
+              status: statusBaru,
+              idPlotting: idPlottingAktif || null,
+            },
+          ]);
+        }
       }
     }
   };
-
-
-    const handleExportAbsenBulanan = () => {
+  const handleExportAbsenBulanan = () => {
     const rows = siswaTerfilter.map((s, idx) => {
       const baris: Record<string, string | number> = {
         No: idx + 1,
@@ -129,7 +164,7 @@ export default function TabKehadiranNilai({
       let h = 0, sk = 0, iz = 0, al = 0;
       daftarTanggal.forEach((tgl) => {
         const tglStr = `${bulanRekap}-${String(tgl).padStart(2, "0")}`;
-        const found = dataKehadiran.find(
+        const found = kehadiranSesuaiMapel.find(
           (k) => k.siswaId === s.id && k.tanggal === tglStr
         );
         const kode = found ? MAP_STATUS_KE_KODE[found.status] : "";
@@ -148,7 +183,7 @@ export default function TabKehadiranNilai({
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, `Absensi_${bulanRekap}`);
-    XLSX.writeFile(wb, `Absensi_${filterKelas}_${bulanRekap}.xlsx`);
+    XLSX.writeFile(wb, `Absensi_${namaMapelHeader}_${filterKelas}_${bulanRekap}.xlsx`);
   };
 
   if (mode === "kehadiran") {
@@ -157,7 +192,8 @@ export default function TabKehadiranNilai({
         <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
           <div>
             <span className="font-semibold block">
-              Buku Kehadiran Bulanan ({bulanRekap})
+              Buku Kehadiran Bulanan ({bulanRekap}) •{" "}
+              <span className="text-blue-700">{namaMapelHeader}</span>
             </span>
             <span className="text-xs text-slate-500">
               Klik kotak tanggal untuk mengisi: H (Hadir), S (Sakit), I (Izin), A (Alpa)
@@ -191,7 +227,7 @@ export default function TabKehadiranNilai({
           </div>
         </div>
 
-                <div className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <table className="w-full text-[11px] text-center border-collapse table-fixed">
             <thead className="bg-slate-100 text-slate-700 border-b">
               <tr>
@@ -218,7 +254,7 @@ export default function TabKehadiranNilai({
             </thead>
             <tbody className="divide-y">
               {siswaTerfilter.map((s, idx) => {
-                const absenBulanIni = dataKehadiran.filter(
+                const absenBulanIni = kehadiranSesuaiMapel.filter(
                   (k) =>
                     k.siswaId === s.id && k.tanggal.startsWith(bulanRekap)
                 );
@@ -289,28 +325,28 @@ export default function TabKehadiranNilai({
     );
   }
 
-  const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
-    const tugasTuntas = dataAsistensi.filter(
+    const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
+    const tugasTuntas = asistensiSesuaiMapel.filter(
       (d) => d.siswaId === siswa.id && d.status === "Tuntas"
     );
     const totalNilai = tugasTuntas.reduce(
       (acc, cur) => acc + Number(cur.nilaiAngka || 0),
       0
     );
-        const rataRata =
+    const rataRata =
       tugasTuntas.length > 0
         ? Math.round(totalNilai / tugasTuntas.length)
         : 0;
     const predikat =
       tugasTuntas.length > 0 ? hitungNilaiHurufAkhir(rataRata) : "-";
 
-    const absenSiswa = dataKehadiran.filter((k) => k.siswaId === siswa.id);
+    const absenSiswa = kehadiranSesuaiMapel.filter((k) => k.siswaId === siswa.id);
     const jmlHadir = absenSiswa.filter((k) => k.status === "Hadir").length;
 
     return {
       ...siswa,
       jumlahTuntas: tugasTuntas.length,
-      totalTugas: daftarTugas.length,
+      totalTugas: tugasSesuaiMapel.length,
       jmlHadir,
       totalPertemuan: absenSiswa.length,
       rataRata: tugasTuntas.length > 0 ? rataRata : "-",
@@ -332,13 +368,16 @@ export default function TabKehadiranNilai({
     const ws = XLSX.utils.json_to_sheet(dataExcel);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Nilai_Akhir");
-    XLSX.writeFile(wb, `Rekap_Nilai_Akhir_${filterKelas}.xlsx`);
+    XLSX.writeFile(wb, `Rekap_Nilai_${namaMapelHeader}_${filterKelas}.xlsx`);
   };
 
   return (
     <div className="bg-white rounded-xl shadow-sm overflow-hidden">
       <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
-        <span className="font-semibold">Rekap Nilai Akhir Siswa</span>
+        <span className="font-semibold">
+          Rekap Nilai Akhir Siswa •{" "}
+          <span className="text-blue-700">{namaMapelHeader}</span>
+        </span>
         <div className="flex flex-wrap gap-2 text-xs">
           <select
             value={filterKelas}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabase";
 import {
@@ -9,8 +9,11 @@ import {
   LogAsistensi,
   Kehadiran,
   KONVERSI_NILAI,
+  TahunPelajaran,
+  PlottingMengajar,
 } from "./types";
 import TabKehadiranNilai from "./TabKehadiranNilai";
+import TabPengaturanAkademik from "./TabPengaturanAkademik";
 
 type Props = {
   daftarSiswa: Siswa[];
@@ -39,14 +42,22 @@ export default function DeviceGuru({
   setDataKehadiran,
   onSimpanValidasi,
 }: Props) {
-   const [tabGuru, setTabGuru] = useState<
+  const [tabGuru, setTabGuru] = useState<
     | "pengajuan"
     | "tuntas"
     | "kehadiran"
     | "nilai_akhir"
     | "siswa"
     | "penugasan"
+    | "akademik"
   >("siswa");
+
+  // --- STATE AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) ---
+  const [listTp, setListTp] = useState<TahunPelajaran[]>([]);
+  const [tpTerpilih, setTpTerpilih] = useState<TahunPelajaran | null>(null);
+  const [listPlotting, setListPlotting] = useState<PlottingMengajar[]>([]);
+  const [mapelTerpilih, setMapelTerpilih] = useState<string>("Semua");
+  const [kelasPlottingTerpilih, setKelasPlottingTerpilih] = useState<string>("Semua");
 
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
@@ -69,6 +80,104 @@ export default function DeviceGuru({
   const [nilaiAngkaInput, setNilaiAngkaInput] = useState<number>(90);
   const [catatanInput, setCatatanInput] = useState("");
 
+  // Ambil Data Tahun Pelajaran & Plotting
+  const loadDataAkademik = async (idTpTarget?: string) => {
+    const { data: dataTp } = await supabase
+      .from("tahun_pelajaran")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (dataTp && dataTp.length > 0) {
+      setListTp(dataTp);
+      const aktif =
+        dataTp.find((t) => t.id === idTpTarget) ||
+        dataTp.find((t) => t.is_active) ||
+        dataTp[0];
+      setTpTerpilih(aktif);
+
+      const { data: dataPlot } = await supabase
+        .from("plotting_mengajar")
+        .select("*")
+        .eq("id_tp", aktif.id)
+        .order("nama_mapel", { ascending: true });
+
+      setListPlotting(dataPlot || []);
+    }
+  };
+
+  useEffect(() => {
+    loadDataAkademik();
+  }, []);
+
+  // Daftar Mapel unik pada Tahun Pelajaran terpilih
+  const daftarMapelUnik = Array.from(
+    new Set(listPlotting.map((p) => p.nama_mapel))
+  ).sort();
+
+  // Daftar Kelas yang terikat pada Mapel terpilih
+  const daftarKelasByMapel = Array.from(
+    new Set(
+      listPlotting
+        .filter(
+          (p) => mapelTerpilih === "Semua" || p.nama_mapel === mapelTerpilih
+        )
+        .map((p) => p.nama_kelas)
+    )
+  ).sort();
+
+    // Semua ID Plotting yang cocok dengan Mapel & Kelas yang dipilih di header
+  const idsPlottingTerfilter = listPlotting
+    .filter(
+      (p) =>
+        (mapelTerpilih === "Semua" || p.nama_mapel === mapelTerpilih) &&
+        (kelasPlottingTerpilih === "Semua" ||
+          p.nama_kelas === kelasPlottingTerpilih)
+    )
+    .map((p) => p.id);
+
+  // Filter Penugasan & Asistensi agar tidak tercampur antar-mapel
+  const tugasTerfilterMapel = daftarTugas.filter((t) =>
+    mapelTerpilih === "Semua"
+      ? true
+      : t.idPlotting
+      ? idsPlottingTerfilter.includes(t.idPlotting)
+      : false
+  );
+
+  const asistensiTerfilterMapel = dataAsistensi.filter((a) =>
+    mapelTerpilih === "Semua"
+      ? true
+      : a.idPlotting
+      ? idsPlottingTerfilter.includes(a.idPlotting)
+      : false
+  );
+
+  // Objek plotting aktif (jika Mapel & Kelas spesifik sudah dipilih)
+  const plottingAktifSaatIni = listPlotting.find(
+    (p) =>
+      p.nama_mapel === mapelTerpilih && p.nama_kelas === kelasPlottingTerpilih
+  );
+
+  // Aktifkan Sesi Live HP Siswa langsung dari Header
+  const handleAktifkanSesiHeader = async () => {
+    if (!tpTerpilih || !plottingAktifSaatIni) return;
+    await supabase
+      .from("plotting_mengajar")
+      .update({ is_sesi_aktif: false })
+      .eq("id_tp", tpTerpilih.id)
+      .eq("nama_kelas", plottingAktifSaatIni.nama_kelas);
+
+    await supabase
+      .from("plotting_mengajar")
+      .update({ is_sesi_aktif: true })
+      .eq("id", plottingAktifSaatIni.id);
+
+    await loadDataAkademik(tpTerpilih.id);
+    alert(
+      `Sesi LIVE diaktifkan! Siswa kelas ${plottingAktifSaatIni.nama_kelas} otomatis masuk ke mapel ${plottingAktifSaatIni.nama_mapel}.`
+    );
+  };
+
   const daftarKelasUnik = Array.from(
     new Set(daftarSiswa.map((s) => s.kelas))
   ).sort();
@@ -82,21 +191,37 @@ export default function DeviceGuru({
     e.preventDefault();
     if (!namaSiswaBaru.trim()) return;
 
+    const nisnClean = nisnBaru.trim();
+    const namaClean = namaSiswaBaru.trim();
+    const kelasClean = kelasSiswaBaru.trim();
+
     const { data, error } = await supabase
       .from("siswa")
-      .insert([
-        {
-          nisn: nisnBaru.trim(),
-          nama: namaSiswaBaru.trim(),
-          kelas: kelasSiswaBaru.trim(),
-        },
-      ])
+      .insert([{ nisn: nisnClean, nama: namaClean, kelas: kelasClean }])
       .select()
       .single();
 
     if (error) {
-      alert("Gagal menyimpan siswa (pastikan NISN belum terdaftar): " + error.message);
+      alert(
+        "Gagal menyimpan siswa (pastikan NISN belum terdaftar): " + error.message
+      );
       return;
+    }
+
+    // Sinkronkan ke master_siswa dan rombel_siswa (multi-tahun)
+    await supabase
+      .from("master_siswa")
+      .upsert([{ nisn: nisnClean, nama_siswa: namaClean }], {
+        onConflict: "nisn",
+      });
+
+    if (tpTerpilih) {
+      await supabase
+        .from("rombel_siswa")
+        .upsert(
+          [{ nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean }],
+          { onConflict: "nisn,id_tp" }
+        );
     }
 
     if (data) {
@@ -110,7 +235,11 @@ export default function DeviceGuru({
 
   const handleDownloadTemplate = () => {
     const contoh = [
-      { NISN: "0089991111", "Nama Siswa": "Contoh Nama Siswa", Kelas: "XII TKJ 1" },
+      {
+        NISN: "0089991111",
+        "Nama Siswa": "Contoh Nama Siswa",
+        Kelas: "XII TKJ 1",
+      },
     ];
     const ws = XLSX.utils.json_to_sheet(contoh);
     const wb = XLSX.utils.book_new();
@@ -144,6 +273,23 @@ export default function DeviceGuru({
         .upsert(baru, { onConflict: "nisn" })
         .select();
 
+      // Sinkronkan massal ke master_siswa & rombel_siswa
+      await supabase.from("master_siswa").upsert(
+        baru.map((b) => ({ nisn: b.nisn, nama_siswa: b.nama })),
+        { onConflict: "nisn" }
+      );
+
+      if (tpTerpilih) {
+        await supabase.from("rombel_siswa").upsert(
+          baru.map((b) => ({
+            nisn: b.nisn,
+            id_tp: tpTerpilih.id,
+            nama_kelas: b.kelas,
+          })),
+          { onConflict: "nisn,id_tp" }
+        );
+      }
+
       if (error) {
         alert("Gagal mengimpor Excel: " + error.message);
       } else if (data) {
@@ -159,16 +305,86 @@ export default function DeviceGuru({
     reader.readAsBinaryString(file);
   };
 
-  const handleTambahTugas = async (e: React.FormEvent) => {
+    // Hapus 1 siswa berdasarkan ID & NISN
+  const handleHapusSiswa = async (siswa: Siswa) => {
+    if (!confirm(`Yakin ingin menghapus siswa "${siswa.nama}" (${siswa.nisn})?`))
+      return;
+
+    const { error } = await supabase.from("siswa").delete().eq("id", siswa.id);
+    if (error) {
+      alert("Gagal menghapus siswa: " + error.message);
+      return;
+    }
+
+    // Bersihkan juga dari master_siswa & rombel_siswa
+    await supabase.from("rombel_siswa").delete().eq("nisn", siswa.nisn);
+    await supabase.from("master_siswa").delete().eq("nisn", siswa.nisn);
+
+    setDaftarSiswa(daftarSiswa.filter((s) => s.id !== siswa.id));
+  };
+
+  // Hapus seluruh database siswa (atau sesuai filter kelas yang sedang dipilih)
+  const handleHapusSemuaSiswa = async () => {
+    const targetKeterangan =
+      filterKelasDb === "Semua"
+        ? "SELURUH DATA SISWA di semua kelas"
+        : `seluruh siswa di kelas "${filterKelasDb}"`;
+
+    const konfirmasi = prompt(
+      `PERINGATAN: Anda akan menghapus ${targetKeterangan} secara permanen.\n\nYA untuk melanjutkan:`
+    );
+    if (konfirmasi !== "YA") return;
+
+    if (filterKelasDb === "Semua") {
+      const { error } = await supabase.from("siswa").delete().neq("id", 0);
+      if (error) {
+        alert("Gagal menghapus semua siswa: " + error.message);
+        return;
+      }
+      await supabase.from("rombel_siswa").delete().neq("nisn", "");
+      await supabase.from("master_siswa").delete().neq("nisn", "");
+      setDaftarSiswa([]);
+    } else {
+      const { error } = await supabase
+        .from("siswa")
+        .delete()
+        .eq("kelas", filterKelasDb);
+      if (error) {
+        alert("Gagal menghapus siswa kelas tersebut: " + error.message);
+        return;
+      }
+      await supabase
+        .from("rombel_siswa")
+        .delete()
+        .eq("nama_kelas", filterKelasDb);
+      setDaftarSiswa(daftarSiswa.filter((s) => s.kelas !== filterKelasDb));
+    }
+
+    alert("Data siswa berhasil dihapus!");
+  };
+
+    const handleTambahTugas = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!materiTugasBaru.trim()) return;
-    if (daftarTugas.some((t) => t.nomorTugas === nomorTugasBaru)) {
-      alert("Nomor tugas tersebut sudah ada! Gunakan tombol Edit pada tabel.");
+    if (!plottingAktifSaatIni) {
+      alert(
+        "Pilih Mata Pelajaran dan Kelas spesifik di bagian atas terlebih dahulu sebelum menambah tugas!"
+      );
+      return;
+    }
+    if (
+      tugasTerfilterMapel.some((t) => t.nomorTugas === nomorTugasBaru)
+    ) {
+      alert("Nomor tugas tersebut sudah ada di mapel & kelas ini!");
       return;
     }
 
     const { error } = await supabase.from("penugasan").insert([
-      { nomor_tugas: nomorTugasBaru, materi: materiTugasBaru.trim() },
+      {
+        nomor_tugas: nomorTugasBaru,
+        materi: materiTugasBaru.trim(),
+        id_plotting: plottingAktifSaatIni.id,
+      },
     ]);
 
     if (error) {
@@ -177,13 +393,20 @@ export default function DeviceGuru({
     }
 
     setDaftarTugas(
-      [...daftarTugas, { nomorTugas: nomorTugasBaru, materi: materiTugasBaru.trim() }].sort(
-        (a, b) => a.nomorTugas - b.nomorTugas
-      )
+      [
+        ...daftarTugas,
+        {
+          nomorTugas: nomorTugasBaru,
+          materi: materiTugasBaru.trim(),
+          idPlotting: plottingAktifSaatIni.id,
+        },
+      ].sort((a, b) => a.nomorTugas - b.nomorTugas)
     );
     setNomorTugasBaru(nomorTugasBaru + 1);
     setMateriTugasBaru("");
-    alert("Penugasan berhasil disimpan ke database!");
+    alert(
+      `Penugasan untuk ${plottingAktifSaatIni.nama_mapel} (${plottingAktifSaatIni.nama_kelas}) berhasil disimpan!`
+    );
   };
 
   const handleSimpanEditTugas = async (nomor: number) => {
@@ -226,7 +449,96 @@ export default function DeviceGuru({
 
   return (
     <div className="space-y-6">
-            <div className="flex flex-wrap gap-2">
+      {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 uppercase">
+              Tahun Pelajaran
+            </label>
+            <select
+              value={tpTerpilih?.id || ""}
+              onChange={(e) => {
+                setMapelTerpilih("Semua");
+                setKelasPlottingTerpilih("Semua");
+                loadDataAkademik(e.target.value);
+              }}
+              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50 text-slate-800"
+            >
+              {listTp.map((tp) => (
+                <option key={tp.id} value={tp.id}>
+                  {tp.nama_tp} {tp.is_active ? "(Aktif)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 uppercase">
+              Mata Pelajaran
+            </label>
+            <select
+              value={mapelTerpilih}
+              onChange={(e) => {
+                setMapelTerpilih(e.target.value);
+                setKelasPlottingTerpilih("Semua");
+              }}
+              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-white text-slate-800"
+            >
+              <option value="Semua">-- Semua Mapel --</option>
+              {daftarMapelUnik.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-500 uppercase">
+              Kelas (Sesuai Mapel)
+            </label>
+            <select
+              value={kelasPlottingTerpilih}
+              onChange={(e) => {
+                const val = e.target.value;
+                setKelasPlottingTerpilih(val);
+                setFilterKelasDb(val);
+                setFilterKelasTuntas(val);
+              }}
+              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-white text-blue-700"
+            >
+              <option value="Semua">-- Semua Kelas --</option>
+              {daftarKelasByMapel.map((kls) => (
+                <option key={kls} value={kls}>
+                  {kls}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* TOMBOL KONTROL SESI LIVE HP SISWA */}
+        {plottingAktifSaatIni && (
+          <div className="flex items-center gap-2">
+            {plottingAktifSaatIni.is_sesi_aktif ? (
+              <span className="bg-emerald-100 text-emerald-800 border border-emerald-300 px-3 py-1.5 rounded-lg text-xs font-bold">
+                ● Sesi HP Siswa Aktif ({plottingAktifSaatIni.nama_kelas})
+              </span>
+            ) : (
+              <button
+                onClick={handleAktifkanSesiHeader}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm"
+              >
+                Aktifkan Sesi HP ({plottingAktifSaatIni.nama_kelas})
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* NAVIGASI TAB UTAMA */}
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setTabGuru("siswa")}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${
@@ -257,7 +569,7 @@ export default function DeviceGuru({
         >
           Daftar Penugasan
         </button>
-        <button
+                <button
           onClick={() => setTabGuru("pengajuan")}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${
             tabGuru === "pengajuan"
@@ -266,7 +578,7 @@ export default function DeviceGuru({
           }`}
         >
           Daftar Responsi (
-          {dataAsistensi.filter((d) => d.responGuru === "Menunggu Respon").length})
+          {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon").length})
         </button>
         <button
           onClick={() => setTabGuru("tuntas")}
@@ -288,19 +600,38 @@ export default function DeviceGuru({
         >
           Nilai Akhir
         </button>
+        <button
+          onClick={() => setTabGuru("akademik")}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${
+            tabGuru === "akademik"
+              ? "bg-slate-800 text-white"
+              : "bg-white text-slate-700 border border-slate-300"
+          }`}
+        >
+          ⚙ Pengaturan Akademik
+        </button>
+      </div>
 
-              {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
+      {tabGuru === "akademik" && (
+        <TabPengaturanAkademik
+          tpAktif={tpTerpilih}
+          onUpdateAkademik={() => loadDataAkademik(tpTerpilih?.id)}
+        />
+      )}
+
+            {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
         <TabKehadiranNilai
           mode={tabGuru}
           daftarSiswa={daftarSiswa}
-          daftarTugas={daftarTugas}
-          dataAsistensi={dataAsistensi}
+          daftarTugas={tugasTerfilterMapel}
+          dataAsistensi={asistensiTerfilterMapel}
           dataKehadiran={dataKehadiran}
           setDataKehadiran={setDataKehadiran}
+          idPlottingAktif={plottingAktifSaatIni?.id || null}
+          kelasHeader={kelasPlottingTerpilih}
+          namaMapelHeader={mapelTerpilih}
         />
       )}
-  
-      </div>
 
       {tabGuru === "pengajuan" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -310,7 +641,7 @@ export default function DeviceGuru({
             </h2>
           </div>
           <div className="divide-y">
-            {dataAsistensi.filter((d) => d.responGuru === "Menunggu Respon")
+            {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon")
               .length === 0 ? (
               <p className="p-6 text-sm text-slate-500 text-center">
                 Tidak ada pengajuan baru yang menunggu respon.
@@ -521,6 +852,7 @@ export default function DeviceGuru({
                       </td>
                       <td className="p-3 text-slate-600">{item.catatanGuru}</td>
                     </tr>
+                  
                   ))}
               </tbody>
             </table>
@@ -528,7 +860,7 @@ export default function DeviceGuru({
         </div>
       )}
 
-      {tabGuru === "siswa" && (
+          {tabGuru === "siswa" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-white p-5 rounded-xl shadow-sm space-y-4">
             <h3 className="font-semibold border-b pb-2">
@@ -590,21 +922,34 @@ export default function DeviceGuru({
             </div>
           </div>
 
-          <div className="lg:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
-            <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
+                    <div className="lg:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
+            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-2">
               <span className="font-semibold text-sm">Daftar Nama Siswa</span>
-              <select
-                value={filterKelasDb}
-                onChange={(e) => setFilterKelasDb(e.target.value)}
-                className="border rounded px-2.5 py-1 text-xs bg-white"
-              >
-                <option value="Semua">Semua Kelas</option>
-                {daftarKelasUnik.map((kls) => (
-                  <option key={kls} value={kls}>
-                    {kls}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2">
+                <select
+                  value={filterKelasDb}
+                  onChange={(e) => setFilterKelasDb(e.target.value)}
+                  className="border rounded px-2.5 py-1 text-xs bg-white"
+                >
+                  <option value="Semua">Semua Kelas</option>
+                  {daftarKelasUnik.map((kls) => (
+                    <option key={kls} value={kls}>
+                      {kls}
+                    </option>
+                  ))}
+                </select>
+                {daftarSiswa.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleHapusSemuaSiswa}
+                    className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs font-semibold transition"
+                  >
+                    {filterKelasDb === "Semua"
+                      ? "Hapus Semua Siswa"
+                      : `Hapus Kelas ${filterKelasDb}`}
+                  </button>
+                )}
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
@@ -614,6 +959,7 @@ export default function DeviceGuru({
                     <th className="p-3">NISN</th>
                     <th className="p-3">Nama Siswa</th>
                     <th className="p-3">Kelas</th>
+                    <th className="p-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -628,6 +974,15 @@ export default function DeviceGuru({
                         <td className="p-3 text-slate-500">{s.nisn}</td>
                         <td className="p-3 font-medium">{s.nama}</td>
                         <td className="p-3">{s.kelas}</td>
+                        <td className="p-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleHapusSiswa(s)}
+                            className="text-xs text-rose-600 hover:underline font-medium"
+                          >
+                            Hapus
+                          </button>
+                        </td>
                       </tr>
                     ))}
                 </tbody>
@@ -691,7 +1046,7 @@ export default function DeviceGuru({
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {daftarTugas.map((t) => (
+                  {tugasTerfilterMapel.map((t) => (
                     <tr key={t.nomorTugas}>
                       <td className="p-3 font-medium">Tugas {t.nomorTugas}</td>
                       <td className="p-3">

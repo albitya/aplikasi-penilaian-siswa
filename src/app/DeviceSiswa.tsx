@@ -1,7 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
-import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "./types";
+import React, { useState, useEffect } from "react";
+import { supabase } from "./supabase";
+import {
+  Siswa,
+  Penugasan,
+  LogAsistensi,
+  Kehadiran,
+  TahunPelajaran,
+  PlottingMengajar,
+} from "./types";
 
 type Props = {
   daftarSiswa: Siswa[];
@@ -23,7 +31,70 @@ export default function DeviceSiswa({
   const [errorLogin, setErrorLogin] = useState("");
   const [tugasDipilih, setTugasDipilih] = useState<number | "">("");
 
+  const [tpAktif, setTpAktif] = useState<TahunPelajaran | null>(null);
+  const [kelasAktifSiswa, setKelasAktifSiswa] = useState<string>("");
+  const [mapelKelasSiswa, setMapelKelasSiswa] = useState<PlottingMengajar[]>([]);
+  const [plottingTerpilih, setPlottingTerpilih] =
+    useState<PlottingMengajar | null>(null);
+
   const siswaAktif = daftarSiswa.find((s) => s.id === siswaAktifId) || null;
+
+    useEffect(() => {
+    const muatAkademikSiswa = async () => {
+      if (!siswaAktifId) return;
+      const targetSiswa = daftarSiswa.find((s) => s.id === siswaAktifId);
+      if (!targetSiswa) return;
+
+      const { data: tp } = await supabase
+        .from("tahun_pelajaran")
+        .select("*")
+        .eq("is_active", true)
+        .limit(1)
+        .single();
+
+      if (!tp) {
+        setKelasAktifSiswa(targetSiswa.kelas);
+        return;
+      }
+      setTpAktif(tp);
+
+      const { data: rombel } = await supabase
+        .from("rombel_siswa")
+        .select("nama_kelas")
+        .eq("nisn", targetSiswa.nisn.trim())
+        .eq("id_tp", tp.id)
+        .limit(1)
+        .single();
+
+      const kelasFix = rombel?.nama_kelas || targetSiswa.kelas;
+      setKelasAktifSiswa(kelasFix);
+
+      const { data: listPlot } = await supabase
+        .from("plotting_mengajar")
+        .select("*")
+        .eq("id_tp", tp.id)
+        .eq("nama_kelas", kelasFix)
+        .order("nama_mapel", { ascending: true });
+
+      const daftar = listPlot || [];
+      setMapelKelasSiswa(daftar);
+
+      const sesiLive = daftar.find((m) => m.is_sesi_aktif);
+      if (sesiLive) {
+        setPlottingTerpilih(sesiLive);
+      } else {
+        setPlottingTerpilih((prev) => {
+          if (prev && daftar.some((m) => m.id === prev.id)) {
+            return prev; // Pertahankan mapel yang sedang diklik siswa
+          }
+          return daftar[0] || null;
+        });
+      }
+    };
+
+    muatAkademikSiswa();
+  }, [siswaAktifId]);
+
 
   const handleLoginNisn = (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,6 +119,8 @@ export default function DeviceSiswa({
     setSiswaAktifId(null);
     setTugasDipilih("");
     setErrorLogin("");
+    setPlottingTerpilih(null);
+    setMapelKelasSiswa([]);
   };
 
   if (!siswaAktif) {
@@ -100,14 +173,25 @@ export default function DeviceSiswa({
       </div>
     );
   }
-  const riwayatSiswaAktif = dataAsistensi.filter(
-    (d) => d.siswaId === siswaAktif.id
+
+      const riwayatSiswaAktif = dataAsistensi.filter(
+    (d) =>
+      d.siswaId === siswaAktif.id &&
+      (plottingTerpilih ? d.idPlotting === plottingTerpilih.id : true)
   );
-  const absenSiswa = dataKehadiran.filter((k) => k.siswaId === siswaAktif.id);
+  const absenSiswa = dataKehadiran.filter(
+    (k) =>
+      k.siswaId === siswaAktif.id &&
+      (plottingTerpilih ? k.idPlotting === plottingTerpilih.id : true)
+  );
   const jmlHadir = absenSiswa.filter((k) => k.status === "Hadir").length;
   const jmlSakit = absenSiswa.filter((k) => k.status === "Sakit").length;
   const jmlIzin = absenSiswa.filter((k) => k.status === "Izin").length;
   const jmlAlpa = absenSiswa.filter((k) => k.status === "Alpa").length;
+
+  const tugasSesuaiMapelSiswa = daftarTugas.filter((t) =>
+    plottingTerpilih ? t.idPlotting === plottingTerpilih.id : true
+  );
 
   const tugasTuntas = riwayatSiswaAktif.filter((d) => d.status === "Tuntas");
   const nilaiAkhirAngka =
@@ -119,7 +203,7 @@ export default function DeviceSiswa({
       : "-";
 
   const nomorTuntasSiswa = tugasTuntas.map((d) => d.tugasKe);
-  const pilihanTugasTersedia = daftarTugas.filter(
+  const pilihanTugasTersedia = tugasSesuaiMapelSiswa.filter(
     (t) => !nomorTuntasSiswa.includes(t.nomorTugas)
   );
   const nomorTerpilihFinal =
@@ -136,6 +220,8 @@ export default function DeviceSiswa({
       d.responGuru === "Menunggu Respon"
   );
 
+  const sesiLiveAktif = mapelKelasSiswa.find((m) => m.is_sesi_aktif);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nomorTerpilihFinal || !siswaAktif || sedangMenungguRespon) return;
@@ -143,7 +229,7 @@ export default function DeviceSiswa({
       id: Date.now(),
       siswaId: siswaAktif.id,
       namaSiswa: siswaAktif.nama,
-      kelas: siswaAktif.kelas,
+      kelas: kelasAktifSiswa || siswaAktif.kelas,
       tugasKe: Number(nomorTerpilihFinal),
       materi: materiOtomatis,
       tglPengajuan: new Date().toISOString().split("T")[0],
@@ -153,26 +239,74 @@ export default function DeviceSiswa({
       nilaiHuruf: "-",
       nilaiAngka: "-",
       catatanGuru: "-",
+      idPlotting: plottingTerpilih?.id || null,
     });
     alert("Pengajuan asistensi berhasil dikirim!");
   };
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
-        <div className="text-sm text-blue-900">
-          <div className="font-bold text-base">{siswaAktif.nama}</div>
-          <div className="text-xs text-blue-700 mt-0.5">
-            NISN: <strong>{siswaAktif.nisn}</strong> • Kelas:{" "}
-            <strong>{siswaAktif.kelas}</strong>
+      <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl space-y-3">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+          <div className="text-sm text-blue-900">
+            <div className="font-bold text-base">{siswaAktif.nama}</div>
+            <div className="text-xs text-blue-700 mt-0.5">
+              NISN: <strong>{siswaAktif.nisn}</strong> • Kelas:{" "}
+              <strong>{kelasAktifSiswa || siswaAktif.kelas}</strong>
+              {tpAktif && (
+                <>
+                  {" "}
+                  • TP: <strong>{tpAktif.nama_tp}</strong>
+                </>
+              )}
+            </div>
           </div>
+          <button
+            onClick={handleLogoutSiswa}
+            className="w-full sm:w-auto bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 px-4 py-2 rounded-lg text-xs font-semibold transition"
+          >
+            Keluar / Ganti NISN
+          </button>
         </div>
-        <button
-          onClick={handleLogoutSiswa}
-          className="w-full sm:w-auto bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 px-4 py-2 rounded-lg text-xs font-semibold transition"
-        >
-          Keluar / Ganti NISN
-        </button>
+
+        {/* IDENTITAS MATA PELAJARAN (OTOMATIS SESUAI KELAS / SESI LIVE) */}
+        {mapelKelasSiswa.length > 0 && (
+          <div className="pt-2 border-t border-blue-200/70">
+            {sesiLiveAktif ? (
+              <div className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs flex items-center justify-between">
+                <span>
+                  Mata Pelajaran Aktif:{" "}
+                  <strong className="uppercase">{sesiLiveAktif.nama_mapel}</strong>
+                </span>
+                <span className="bg-white/20 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                  ● SESI LIVE
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-blue-800 block">
+                  Pilih Mata Pelajaran Kelas {kelasAktifSiswa}:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {mapelKelasSiswa.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPlottingTerpilih(m)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        plottingTerpilih?.id === m.id
+                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                          : "bg-white text-blue-800 border-blue-200 hover:bg-blue-100"
+                      }`}
+                    >
+                      {m.nama_mapel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
@@ -274,6 +408,7 @@ export default function DeviceSiswa({
           </>
         )}
       </form>
+
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="p-4 border-b font-semibold text-base">
           Riwayat Kartu Kontrol Saya
