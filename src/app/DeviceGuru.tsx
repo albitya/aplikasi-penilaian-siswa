@@ -69,6 +69,9 @@ export default function DeviceGuru({
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
   const [filterKelasDb, setFilterKelasDb] = useState("Semua");
+  const [halamanSiswa, setHalamanSiswa] = useState(1);
+  const JUMLAH_PER_HALAMAN = 40;
+
 
   const [namaSiswaBaru, setNamaSiswaBaru] = useState("");
   const [nisnBaru, setNisnBaru] = useState("");
@@ -1023,64 +1026,79 @@ export default function DeviceGuru({
                     </td>
                   </tr>
                 ) : (
-                  asistensiTerfilterMapel
+                                    asistensiTerfilterMapel
                     .filter((d) => d.responGuru === "Sudah Direspon")
-                    .map((item) => (
-                      <tr key={item.id} className="hover:bg-slate-50">
-                        <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
-                          {item.waktuRespon && item.waktuRespon !== "-"
-                            ? new Date(item.waktuRespon).toLocaleString("id-ID", {
-                                dateStyle: "medium",
-                                timeStyle: "short",
-                              })
-                            : item.tglPeriksa}
-                        </td>
-                        <td className="p-3 font-semibold text-indigo-700">
-                          {item.pemeriksaNama || "-"}
-                        </td>
-                        <td className="p-3">
-                          <div className="font-medium text-slate-900">
-                            {item.namaSiswa}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {item.kelas}
-                          </div>
-                        </td>
-                        <td className="p-3">
-                          <span className="font-semibold">
-                            Tugas {item.tugasKe}:
-                          </span>{" "}
-                          {item.materi}
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-1 rounded-full text-xs font-bold ${
-                              item.status === "Tuntas"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-rose-100 text-rose-800"
-                            }`}
-                          >
-                            {item.status}
-                          </span>
-                        </td>
-                        <td className="p-3 font-bold">
-                          {item.nilaiAngka !== "-"
-                            ? `${item.nilaiAngka} (${item.nilaiHuruf})`
-                            : "-"}
-                        </td>
-                        <td className="p-3 text-slate-600">
-                          {item.catatanGuru}
-                        </td>
-                      </tr>
-                    ))
-                )}
+                    .map((item) => {
+                      const infoPlot = listPlotting.find(
+                        (p) => p.id === item.idPlotting
+                      );
+                      const namaGuruTampil =
+                        item.pemeriksaNama && item.pemeriksaNama !== "-"
+                          ? item.pemeriksaNama
+                          : infoPlot?.data_guru?.nama_guru || "-";
+
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50">
+                          <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
+                            {item.waktuRespon && item.waktuRespon !== "-"
+                              ? new Date(item.waktuRespon).toLocaleString("id-ID", {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                })
+                              : item.tglPeriksa}
+                          </td>
+                          <td className="p-3 font-semibold text-indigo-700">
+                            <div>{namaGuruTampil}</div>
+                            {infoPlot && (
+                              <div className="text-[11px] font-normal text-slate-500">
+                                {infoPlot.nama_mapel}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <div className="font-medium text-slate-900">
+                              {item.namaSiswa}
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              {item.kelas}
+                            </div>
+                          </td>
+                          <td className="p-3">
+                            <span className="font-semibold">
+                              Tugas {item.tugasKe}:
+                            </span>{" "}
+                            {item.materi}
+                          </td>
+                          <td className="p-3">
+                            <span
+                              className={`px-2 py-1 rounded-full text-xs font-bold ${
+                                item.status === "Tuntas"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-rose-100 text-rose-800"
+                              }`}
+                            >
+                              {item.status}
+                            </span>
+                          </td>
+                          <td className="p-3 font-bold">
+                            {item.nilaiAngka !== "-"
+                              ? `${item.nilaiAngka} (${item.nilaiHuruf})`
+                              : "-"}
+                          </td>
+                          <td className="p-3 text-slate-600">
+                            {item.catatanGuru}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
               </tbody>
             </table>
           </div>
         </div>
       )}
 
-          {tabGuru === "siswa" && (
+      {tabGuru === "siswa" && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-white p-5 rounded-xl shadow-sm space-y-4">
             <h3 className="font-semibold border-b pb-2">
@@ -1142,73 +1160,143 @@ export default function DeviceGuru({
             </div>
           </div>
 
-                    <div className="lg:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
-            <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-2">
-              <span className="font-semibold text-sm">Daftar Nama Siswa</span>
-              <div className="flex items-center gap-2">
-                <select
-                  value={filterKelasDb}
-                  onChange={(e) => setFilterKelasDb(e.target.value)}
-                  className="border rounded px-2.5 py-1 text-xs bg-white"
-                >
-                  <option value="Semua">Semua Kelas</option>
-                  {daftarKelasUnik.map((kls) => (
-                    <option key={kls} value={kls}>
-                      {kls}
-                    </option>
-                  ))}
-                </select>
-                {daftarSiswa.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleHapusSemuaSiswa}
-                    className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs font-semibold transition"
-                  >
-                    {filterKelasDb === "Semua"
-                      ? "Hapus Semua Siswa"
-                      : `Hapus Kelas ${filterKelasDb}`}
-                  </button>
+                    {(() => {
+            const siswaDbTerfilter = daftarSiswa.filter(
+              (s) => filterKelasDb === "Semua" || s.kelas === filterKelasDb
+            );
+            const totalHalaman = Math.max(
+              1,
+              Math.ceil(siswaDbTerfilter.length / JUMLAH_PER_HALAMAN)
+            );
+            const halamanAktif = Math.min(halamanSiswa, totalHalaman);
+            const indeksAwal = (halamanAktif - 1) * JUMLAH_PER_HALAMAN;
+            const siswaTampil = siswaDbTerfilter.slice(
+              indeksAwal,
+              indeksAwal + JUMLAH_PER_HALAMAN
+            );
+
+            return (
+              <div className="lg:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
+                <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-2">
+                  <div>
+                    <span className="font-semibold text-sm block">
+                      Daftar Nama Siswa ({siswaDbTerfilter.length} siswa)
+                    </span>
+                    {siswaDbTerfilter.length > 0 && (
+                      <span className="text-[11px] text-slate-500">
+                        Menampilkan no. {indeksAwal + 1} –{" "}
+                        {Math.min(
+                          indeksAwal + JUMLAH_PER_HALAMAN,
+                          siswaDbTerfilter.length
+                        )}{" "}
+                        dari {siswaDbTerfilter.length}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={filterKelasDb}
+                      onChange={(e) => {
+                        setFilterKelasDb(e.target.value);
+                        setHalamanSiswa(1);
+                      }}
+                      className="border rounded px-2.5 py-1 text-xs bg-white"
+                    >
+                      <option value="Semua">Semua Kelas</option>
+                      {daftarKelasUnik.map((kls) => (
+                        <option key={kls} value={kls}>
+                          {kls}
+                        </option>
+                      ))}
+                    </select>
+                    {daftarSiswa.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleHapusSemuaSiswa}
+                        className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs font-semibold transition"
+                      >
+                        {filterKelasDb === "Semua"
+                          ? "Hapus Semua Siswa"
+                          : `Hapus Kelas ${filterKelasDb}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead className="bg-slate-50 border-b text-slate-600">
+                      <tr>
+                        <th className="p-3">No</th>
+                        <th className="p-3">NISN</th>
+                        <th className="p-3">Nama Siswa</th>
+                        <th className="p-3">Kelas</th>
+                        <th className="p-3 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {siswaTampil.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="p-6 text-center text-slate-400"
+                          >
+                            Belum ada data siswa.
+                          </td>
+                        </tr>
+                      ) : (
+                        siswaTampil.map((s, idx) => (
+                          <tr key={s.id}>
+                            <td className="p-3">{indeksAwal + idx + 1}</td>
+                            <td className="p-3 text-slate-500">{s.nisn}</td>
+                            <td className="p-3 font-medium">{s.nama}</td>
+                            <td className="p-3">{s.kelas}</td>
+                            <td className="p-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleHapusSiswa(s)}
+                                className="text-xs text-rose-600 hover:underline font-medium"
+                              >
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {totalHalaman > 1 && (
+                  <div className="p-3 border-t bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-slate-600">
+                      Halaman <strong>{halamanAktif}</strong> dari{" "}
+                      <strong>{totalHalaman}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={halamanAktif <= 1}
+                        onClick={() => setHalamanSiswa(halamanAktif - 1)}
+                        className="px-3 py-1 rounded border bg-white hover:bg-slate-100 disabled:opacity-40 font-medium"
+                      >
+                        ← Sebelumnya (1–40)
+                      </button>
+                      <button
+                        type="button"
+                        disabled={halamanAktif >= totalHalaman}
+                        onClick={() => setHalamanSiswa(halamanAktif + 1)}
+                        className="px-3 py-1 rounded border bg-white hover:bg-slate-100 disabled:opacity-40 font-medium"
+                      >
+                        Berikutnya (41–{siswaDbTerfilter.length}) →
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-slate-50 border-b text-slate-600">
-                  <tr>
-                    <th className="p-3">No</th>
-                    <th className="p-3">NISN</th>
-                    <th className="p-3">Nama Siswa</th>
-                    <th className="p-3">Kelas</th>
-                    <th className="p-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {daftarSiswa
-                    .filter(
-                      (s) =>
-                        filterKelasDb === "Semua" || s.kelas === filterKelasDb
-                    )
-                    .map((s, idx) => (
-                      <tr key={s.id}>
-                        <td className="p-3">{idx + 1}</td>
-                        <td className="p-3 text-slate-500">{s.nisn}</td>
-                        <td className="p-3 font-medium">{s.nama}</td>
-                        <td className="p-3">{s.kelas}</td>
-                        <td className="p-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleHapusSiswa(s)}
-                            className="text-xs text-rose-600 hover:underline font-medium"
-                          >
-                            Hapus
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+            );
+          })()}
+
         </div>
       )}
 
