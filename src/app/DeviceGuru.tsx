@@ -59,6 +59,8 @@ export default function DeviceGuru({
   // --- STATE AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) ---
   const [listTp, setListTp] = useState<TahunPelajaran[]>([]);
   const [tpTerpilih, setTpTerpilih] = useState<TahunPelajaran | null>(null);
+  const [daftarSemuaGuru, setDaftarSemuaGuru] = useState<DataGuru[]>([]);
+  const [guruDipantauId, setGuruDipantauId] = useState<string>(guruAktif.id);
   const [listPlotting, setListPlotting] = useState<PlottingMengajar[]>([]);
   const [mapelTerpilih, setMapelTerpilih] = useState<string>("Semua");
   const [kelasPlottingTerpilih, setKelasPlottingTerpilih] = useState<string>("Semua");
@@ -84,8 +86,19 @@ export default function DeviceGuru({
   const [nilaiAngkaInput, setNilaiAngkaInput] = useState<number>(90);
   const [catatanInput, setCatatanInput] = useState("");
 
-  // Ambil Data Tahun Pelajaran & Plotting
-  const loadDataAkademik = async (idTpTarget?: string) => {
+    // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
+  const loadDataAkademik = async (
+    idTpTarget?: string,
+    targetGuruId: string = guruDipantauId
+  ) => {
+    if (guruAktif.is_admin) {
+      const { data: listG } = await supabase
+        .from("data_guru")
+        .select("*")
+        .order("nama_guru", { ascending: true });
+      if (listG) setDaftarSemuaGuru(listG);
+    }
+
     const { data: dataTp } = await supabase
       .from("tahun_pelajaran")
       .select("*")
@@ -99,20 +112,27 @@ export default function DeviceGuru({
         dataTp[0];
       setTpTerpilih(aktif);
 
-      const { data: dataPlot } = await supabase
+      let queryPlot = supabase
         .from("plotting_mengajar")
-        .select("*")
+        .select("*, data_guru(nama_guru)")
         .eq("id_tp", aktif.id)
-        .eq("id_guru", guruAktif.id)
         .order("nama_mapel", { ascending: true });
 
+      // Jika bukan Admin atau Admin memilih guru tertentu, filter per id_guru
+      if (!guruAktif.is_admin) {
+        queryPlot = queryPlot.eq("id_guru", guruAktif.id);
+      } else if (targetGuruId !== "SEMUA") {
+        queryPlot = queryPlot.eq("id_guru", targetGuruId);
+      }
+
+      const { data: dataPlot } = await queryPlot;
       setListPlotting(dataPlot || []);
     }
   };
 
-
-   useEffect(() => {
-    loadDataAkademik();
+  useEffect(() => {
+    setGuruDipantauId(guruAktif.id);
+    loadDataAkademik(undefined, guruAktif.id);
   }, [guruAktif.id]);
 
   // Daftar Mapel unik pada Tahun Pelajaran terpilih
@@ -482,6 +502,36 @@ export default function DeviceGuru({
       {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
+                    {guruAktif.is_admin && (
+            <div>
+              <label className="block text-[11px] font-bold text-indigo-700 uppercase">
+                Mode Pantau Admin
+              </label>
+              <select
+                value={guruDipantauId}
+                onChange={(e) => {
+                  const idBaru = e.target.value;
+                  setGuruDipantauId(idBaru);
+                  setMapelTerpilih("Semua");
+                  setKelasPlottingTerpilih("Semua");
+                  loadDataAkademik(tpTerpilih?.id, idBaru);
+                }}
+                className="border-2 border-indigo-300 rounded-lg px-3 py-1.5 text-sm font-semibold bg-indigo-50 text-indigo-900"
+              >
+                <option value={guruAktif.id}>
+                  Akun Saya ({guruAktif.nama_guru})
+                </option>
+                <option value="SEMUA">-- Pantau Semua Guru --</option>
+                {daftarSemuaGuru
+                  .filter((g) => g.id !== guruAktif.id)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      Guru: {g.nama_guru}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 uppercase">
               Tahun Pelajaran
