@@ -47,7 +47,7 @@ export default function HalamanGuru() {
     }
 
 
-    if (resAsistensi.data) {
+        if (resAsistensi.data) {
       setDataAsistensi(
         resAsistensi.data.map((a) => ({
           id: a.id,
@@ -64,6 +64,8 @@ export default function HalamanGuru() {
           nilaiAngka: a.nilai_angka ?? "-",
           catatanGuru: a.catatan_guru || "-",
           idPlotting: a.id_plotting || null,
+          pemeriksaNama: a.pemeriksa_nama || "-",
+          waktuRespon: a.waktu_respon || "-",
         }))
       );
     }
@@ -119,7 +121,7 @@ export default function HalamanGuru() {
     const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
     const catatanFinal = catatan || "-";
 
-    const { error } = await supabase
+        const { error } = await supabase
       .from("log_asistensi")
       .update({
         tgl_periksa: tglHariIni,
@@ -128,6 +130,8 @@ export default function HalamanGuru() {
         nilai_huruf: nilaiHurufFinal,
         nilai_angka: String(nilaiAngkaFinal),
         catatan_guru: catatanFinal,
+        pemeriksa_nama: guruAktif?.nama_guru || "Guru",
+        waktu_respon: new Date().toISOString(),
       })
       .eq("id", id);
 

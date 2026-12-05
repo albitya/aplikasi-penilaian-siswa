@@ -49,6 +49,7 @@ export default function DeviceGuru({
   const [tabGuru, setTabGuru] = useState<
     | "pengajuan"
     | "tuntas"
+    | "histori_responsi"
     | "kehadiran"
     | "nilai_akhir"
     | "siswa"
@@ -668,7 +669,17 @@ export default function DeviceGuru({
               : "bg-white text-slate-700 border"
           }`}
         >
-          Daftar Ketuntasan
+                    Daftar Ketuntasan
+        </button>
+        <button
+          onClick={() => setTabGuru("histori_responsi")}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${
+            tabGuru === "histori_responsi"
+              ? "bg-emerald-600 text-white"
+              : "bg-white text-slate-700 border"
+          }`}
+        >
+          📜 Histori Responsi
         </button>
         <button
           onClick={() => setTabGuru("nilai_akhir")}
@@ -937,6 +948,132 @@ export default function DeviceGuru({
                     </tr>
                   
                   ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+            {tabGuru === "histori_responsi" && (
+        <div className="bg-white rounded-xl shadow-sm overflow-hidden">
+          <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+            <div>
+              <h2 className="font-semibold text-slate-900">
+                Log Histori Responsi & Pemeriksaan Guru
+              </h2>
+              <p className="text-xs text-slate-500">
+                Rekam jejak seluruh pemeriksaan tugas (Tuntas maupun Belum Tuntas) sebagai bukti pertanggungjawaban akademik.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const riwayatSelesai = asistensiTerfilterMapel.filter(
+                  (d) => d.responGuru === "Sudah Direspon"
+                );
+                const rows = riwayatSelesai.map((item, i) => ({
+                  No: i + 1,
+                  "Waktu Pemeriksaan":
+                    item.waktuRespon && item.waktuRespon !== "-"
+                      ? new Date(item.waktuRespon).toLocaleString("id-ID")
+                      : item.tglPeriksa,
+                  "Guru Pemeriksa": item.pemeriksaNama || "-",
+                  "Nama Siswa": item.namaSiswa,
+                  Kelas: item.kelas,
+                  "Tugas Ke": item.tugasKe,
+                  Materi: item.materi,
+                  "Hasil Status": item.status,
+                  Nilai:
+                    item.nilaiAngka !== "-"
+                      ? `${item.nilaiAngka} (${item.nilaiHuruf})`
+                      : "-",
+                  "Catatan / Alasan Guru": item.catatanGuru,
+                }));
+                const ws = XLSX.utils.json_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "Histori_Responsi");
+                XLSX.writeFile(wb, "Laporan_Histori_Responsi_Guru.xlsx");
+              }}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold"
+            >
+              Download Laporan Excel
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 border-b text-slate-600">
+                <tr>
+                  <th className="p-3">Waktu Respon</th>
+                  <th className="p-3">Guru Pemeriksa</th>
+                  <th className="p-3">Siswa & Kelas</th>
+                  <th className="p-3">Tugas & Materi</th>
+                  <th className="p-3">Keputusan</th>
+                  <th className="p-3">Nilai</th>
+                  <th className="p-3">Catatan Pertanggungjawaban</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {asistensiTerfilterMapel.filter(
+                  (d) => d.responGuru === "Sudah Direspon"
+                ).length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-6 text-center text-slate-400">
+                      Belum ada histori responsi yang tercatat.
+                    </td>
+                  </tr>
+                ) : (
+                  asistensiTerfilterMapel
+                    .filter((d) => d.responGuru === "Sudah Direspon")
+                    .map((item) => (
+                      <tr key={item.id} className="hover:bg-slate-50">
+                        <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
+                          {item.waktuRespon && item.waktuRespon !== "-"
+                            ? new Date(item.waktuRespon).toLocaleString("id-ID", {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              })
+                            : item.tglPeriksa}
+                        </td>
+                        <td className="p-3 font-semibold text-indigo-700">
+                          {item.pemeriksaNama || "-"}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-medium text-slate-900">
+                            {item.namaSiswa}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {item.kelas}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-semibold">
+                            Tugas {item.tugasKe}:
+                          </span>{" "}
+                          {item.materi}
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-bold ${
+                              item.status === "Tuntas"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="p-3 font-bold">
+                          {item.nilaiAngka !== "-"
+                            ? `${item.nilaiAngka} (${item.nilaiHuruf})`
+                            : "-"}
+                        </td>
+                        <td className="p-3 text-slate-600">
+                          {item.catatanGuru}
+                        </td>
+                      </tr>
+                    ))
+                )}
               </tbody>
             </table>
           </div>

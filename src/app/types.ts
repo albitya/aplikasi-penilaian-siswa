@@ -21,12 +21,14 @@ export type LogAsistensi = {
   materi: string;
   tglPengajuan: string;
   tglPeriksa: string;
-  responGuru: "Menunggu Respon" | "Sudah Direspon";
-  status: "-" | "Belum Tuntas" | "Tuntas";
+  responGuru: string;
+  status: string;
   nilaiHuruf: string;
   nilaiAngka: number | string;
   catatanGuru: string;
   idPlotting?: string | null;
+  pemeriksaNama?: string; // <-- Tambahkan baris ini
+  waktuRespon?: string;   // <-- Tambahkan baris ini
 };
 
 export const KONVERSI_NILAI: Record<string, number> = {
