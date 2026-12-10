@@ -3,13 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 import * as XLSX from "xlsx";
-import {
-  Siswa,
-  Penugasan,
-  LogAsistensi,
-  Kehadiran,
-  hitungNilaiHurufAkhir,
-} from "./types";
+import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "./types";
 
 type Props = {
   mode: "kehadiran" | "nilai_akhir";
@@ -21,6 +15,38 @@ type Props = {
   idPlottingAktif?: string | null;
   kelasHeader?: string;
   namaMapelHeader?: string;
+};
+
+type BobotNilai = {
+  kehadiran: number;
+  tugas: number;
+  uts: number;
+  uas: number;
+};
+
+type PengaturanKktp = {
+  batasMinimal: number;
+  labelKetercapaian: "Tuntas" | "Kompeten" | "Mampu";
+};
+
+type NilaiUjianSiswa = Record<
+  number,
+  {
+    uts?: string;
+    uas?: string;
+  }
+>;
+
+const BOBOT_DEFAULT: BobotNilai = {
+  kehadiran: 10,
+  tugas: 20,
+  uts: 30,
+  uas: 40,
+};
+
+const KKTP_DEFAULT: PengaturanKktp = {
+  batasMinimal: 75,
+  labelKetercapaian: "Tuntas",
 };
 
 const MAP_KODE_KE_STATUS: Record<string, "Hadir" | "Sakit" | "Izin" | "Alpa"> = {
@@ -37,6 +63,11 @@ const MAP_STATUS_KE_KODE: Record<string, string> = {
   Alpa: "A",
 };
 
+const DAFTAR_PERTEMUAN = Array.from({ length: 20 }, (_, i) => i + 1);
+
+const formatKodePertemuan = (pertemuanKe: number) =>
+  `P-${String(pertemuanKe).padStart(2, "0")}`;
+
 export default function TabKehadiranNilai({
   mode,
   daftarSiswa,
@@ -48,49 +79,143 @@ export default function TabKehadiranNilai({
   kelasHeader = "Semua",
   namaMapelHeader = "Semua",
 }: Props) {
-  const hariIni = new Date().toISOString().split("T")[0];
-  const [bulanRekap, setBulanRekap] = useState(hariIni.slice(0, 7));
-  const [filterKelas, setFilterKelas] = useState(kelasHeader || "Semua");
+  const [tanggalPertemuan, setTanggalPertemuan] = useState<
+    Record<number, string>
+  >({});
+  const [bobot, setBobot] = useState<BobotNilai>(BOBOT_DEFAULT);
+  const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
+  const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
+
+  const kunciPlotting = `tgl_pertemuan_${idPlottingAktif || "default"}`;
+  const kunciBobot = `bobot_nilai_${idPlottingAktif || "default"}`;
+  const kunciKktp = `kktp_nilai_${idPlottingAktif || "default"}`;
+  const kunciUjian = `nilai_ujian_${idPlottingAktif || "default"}`;
 
   useEffect(() => {
-    if (kelasHeader) {
-      setFilterKelas(kelasHeader);
+    if (!idPlottingAktif) return;
+    let aktif = true;
+
+    const muatSemuaPengaturan = async () => {
+      try {
+        const lokalTgl = localStorage.getItem(kunciPlotting);
+        setTanggalPertemuan(lokalTgl ? JSON.parse(lokalTgl) : {});
+
+        const lokalBobot = localStorage.getItem(kunciBobot);
+        setBobot(lokalBobot ? JSON.parse(lokalBobot) : BOBOT_DEFAULT);
+
+        const lokalKktp = localStorage.getItem(kunciKktp);
+        setKktp(lokalKktp ? JSON.parse(lokalKktp) : KKTP_DEFAULT);
+
+        const lokalUjian = localStorage.getItem(kunciUjian);
+        setNilaiUjian(lokalUjian ? JSON.parse(lokalUjian) : {});
+
+        const { data } = await supabase
+          .from("pengaturan_aplikasi")
+          .select("kunci, nilai")
+          .in("kunci", [kunciPlotting, kunciBobot, kunciKktp, kunciUjian]);
+
+        if (data && aktif) {
+          data.forEach((row) => {
+            if (!row.nilai) return;
+            localStorage.setItem(row.kunci, row.nilai);
+            if (row.kunci === kunciPlotting) {
+              setTanggalPertemuan(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciBobot) {
+              setBobot(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciKktp) {
+              setKktp(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciUjian) {
+              setNilaiUjian(JSON.parse(row.nilai));
+            }
+          });
+        }
+      } catch {}
+    };
+
+    muatSemuaPengaturan();
+    return () => {
+      aktif = false;
+    };
+  }, [kunciPlotting, kunciBobot, kunciKktp, kunciUjian, idPlottingAktif]);
+
+  const simpanKePengaturan = async (kunci: string, payload: unknown) => {
+    const jsonStr = JSON.stringify(payload);
+    localStorage.setItem(kunci, jsonStr);
+    try {
+      await supabase
+        .from("pengaturan_aplikasi")
+        .upsert([{ kunci, nilai: jsonStr }], { onConflict: "kunci" });
+    } catch {}
+  };
+
+  const handleUbahTanggalPertemuan = async (
+    pertemuanKe: number,
+    nilaiBaru: string
+  ) => {
+    let teksTampil = nilaiBaru;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(nilaiBaru)) {
+      const [thn, bln, tgl] = nilaiBaru.split("-");
+      teksTampil = `${tgl}/${bln}/${thn}`;
     }
-  }, [kelasHeader]);
 
-  const daftarKelasUnik = Array.from(
-    new Set(daftarSiswa.map((s) => s.kelas))
-  ).sort();
+    const updated = { ...tanggalPertemuan, [pertemuanKe]: teksTampil };
+    setTanggalPertemuan(updated);
+    await simpanKePengaturan(kunciPlotting, updated);
+  };
 
-  const siswaTerfilter = daftarSiswa.filter(
-    (s) => filterKelas === "Semua" || s.kelas === filterKelas
+  const handleUbahBobot = async (field: keyof BobotNilai, nilaiStr: string) => {
+    const angka = Math.max(0, Math.min(100, Number(nilaiStr) || 0));
+    const updated = { ...bobot, [field]: angka };
+    setBobot(updated);
+    await simpanKePengaturan(kunciBobot, updated);
+  };
+
+  const handleUbahKktp = async (updated: PengaturanKktp) => {
+    setKktp(updated);
+    await simpanKePengaturan(kunciKktp, updated);
+  };
+
+  const handleUbahNilaiUjian = async (
+    siswaId: number,
+    jenis: "uts" | "uas",
+    nilaiStr: string
+  ) => {
+    const updated: NilaiUjianSiswa = {
+      ...nilaiUjian,
+      [siswaId]: {
+        ...(nilaiUjian[siswaId] || {}),
+        [jenis]: nilaiStr,
+      },
+    };
+    setNilaiUjian(updated);
+    await simpanKePengaturan(kunciUjian, updated);
+  };
+
+    const siswaTerfilter = daftarSiswa.filter(
+    (s) => kelasHeader === "Semua" || s.kelas === kelasHeader
   );
 
-  // Filter data kehadiran & tugas sesuai Mata Pelajaran/Plotting aktif
-  const kehadiranSesuaiMapel = dataKehadiran.filter((k) =>
-    idPlottingAktif ? k.idPlotting === idPlottingAktif : true
+  const kehadiranSesuaiMapel = dataKehadiran.filter(
+    (k) => k.idPlotting === idPlottingAktif
   );
 
-  const tugasSesuaiMapel = daftarTugas.filter((t) =>
-    idPlottingAktif ? t.idPlotting === idPlottingAktif : true
+  const tugasSesuaiMapel = daftarTugas.filter(
+    (t) => t.idPlotting === idPlottingAktif
   );
 
-  const asistensiSesuaiMapel = dataAsistensi.filter((a) =>
-    idPlottingAktif ? a.idPlotting === idPlottingAktif : true
+  const asistensiSesuaiMapel = dataAsistensi.filter(
+    (a) => a.idPlotting === idPlottingAktif
   );
 
-  const [tahunStr, bulanStr] = bulanRekap.split("-");
-  const jumlahHari = new Date(
-    Number(tahunStr),
-    Number(bulanStr),
-    0
-  ).getDate();
-  const daftarTanggal = Array.from({ length: jumlahHari }, (_, i) => i + 1);
+  const handleKlikSelPertemuan = async (
+    siswaId: number,
+    pertemuanKe: number
+  ) => {
+    if (!idPlottingAktif) return;
 
-  const handleKlikSelTanggal = async (siswaId: number, hariKe: number) => {
-    const tglStr = `${bulanRekap}-${String(hariKe).padStart(2, "0")}`;
+    const kodePertemuan = formatKodePertemuan(pertemuanKe);
     const cekAda = kehadiranSesuaiMapel.find(
-      (k) => k.siswaId === siswaId && k.tanggal === tglStr
+      (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
     );
 
     const urutanKode = ["", "H", "S", "I", "A"];
@@ -127,9 +252,9 @@ export default function TabKehadiranNilai({
           .insert([
             {
               siswa_id: siswaId,
-              tanggal: tglStr,
+              tanggal: kodePertemuan,
               status: statusBaru,
-              id_plotting: idPlottingAktif || null,
+              id_plotting: idPlottingAktif,
             },
           ])
           .select()
@@ -145,81 +270,124 @@ export default function TabKehadiranNilai({
             {
               id: data.id,
               siswaId,
-              tanggal: tglStr,
+              tanggal: kodePertemuan,
               status: statusBaru,
-              idPlotting: idPlottingAktif || null,
+              idPlotting: idPlottingAktif,
             },
           ]);
         }
       }
     }
   };
-  const handleExportAbsenBulanan = () => {
-    const rows = siswaTerfilter.map((s, idx) => {
-      const baris: Record<string, string | number> = {
-        No: idx + 1,
-        "Nama Siswa": s.nama,
-        Kelas: s.kelas,
-      };
-      let h = 0, sk = 0, iz = 0, al = 0;
-      daftarTanggal.forEach((tgl) => {
-        const tglStr = `${bulanRekap}-${String(tgl).padStart(2, "0")}`;
+
+  const handleExportDaftarHadir = () => {
+    const headerBaris1: (string | number)[] = [
+      "NO",
+      "NISN",
+      "NAMA SISWA",
+      ...DAFTAR_PERTEMUAN.map((p) => tanggalPertemuan[p] || ""),
+      "JUMLAH",
+      "",
+      "",
+      "",
+    ];
+
+    const headerBaris2: (string | number)[] = [
+      "",
+      "",
+      "",
+      ...DAFTAR_PERTEMUAN,
+      "H",
+      "S",
+      "I",
+      "A",
+    ];
+
+    const dataRows = siswaTerfilter.map((s, idx) => {
+      let h = 0,
+        sk = 0,
+        iz = 0,
+        al = 0;
+
+      const selPertemuan = DAFTAR_PERTEMUAN.map((p) => {
+        const kodePertemuan = formatKodePertemuan(p);
         const found = kehadiranSesuaiMapel.find(
-          (k) => k.siswaId === s.id && k.tanggal === tglStr
+          (k) => k.siswaId === s.id && k.tanggal === kodePertemuan
         );
         const kode = found ? MAP_STATUS_KE_KODE[found.status] : "";
-        baris[String(tgl)] = kode;
         if (kode === "H") h++;
         if (kode === "S") sk++;
         if (kode === "I") iz++;
         if (kode === "A") al++;
+        return kode;
       });
-      baris["H"] = h;
-      baris["S"] = sk;
-      baris["I"] = iz;
-      baris["A"] = al;
-      return baris;
+
+      return [idx + 1, s.nisn, s.nama, ...selPertemuan, h, sk, iz, al];
     });
-    const ws = XLSX.utils.json_to_sheet(rows);
+
+    const aoa = [headerBaris1, headerBaris2, ...dataRows];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+    ws["!merges"] = [
+      { s: { r: 0, c: 0 }, e: { r: 1, c: 0 } },
+      { s: { r: 0, c: 1 }, e: { r: 1, c: 1 } },
+      { s: { r: 0, c: 2 }, e: { r: 1, c: 2 } },
+      { s: { r: 0, c: 23 }, e: { r: 0, c: 26 } },
+    ];
+
+    ws["!cols"] = [
+      { wch: 5 },
+      { wch: 15 },
+      { wch: 30 },
+      ...DAFTAR_PERTEMUAN.map(() => ({ wch: 6 })),
+      { wch: 5 },
+      { wch: 5 },
+      { wch: 5 },
+      { wch: 5 },
+    ];
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, `Absensi_${bulanRekap}`);
-    XLSX.writeFile(wb, `Absensi_${namaMapelHeader}_${filterKelas}_${bulanRekap}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, ws, "Daftar_Hadir");
+    XLSX.writeFile(wb, `Daftar_Hadir_${namaMapelHeader}_${kelasHeader}.xlsx`);
   };
+
+    if (!idPlottingAktif) {
+    return (
+      <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-6 text-center shadow-sm">
+        <p className="font-semibold text-sm mb-1">
+          Pilih Mata Pelajaran dan Kelas Terlebih Dahulu
+        </p>
+        <p className="text-xs text-amber-700">
+          Silakan pilih <strong>Mata Pelajaran</strong> dan{" "}
+          <strong>Kelas</strong> spesifik pada dropdown di bagian paling atas
+          untuk mengisi atau mengunduh{" "}
+          {mode === "kehadiran" ? "Buku Daftar Hadir" : "Rekap Nilai Akhir"}.
+        </p>
+      </div>
+    );
+  }
 
   if (mode === "kehadiran") {
     return (
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
+      <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+        <div className="p-4 border-b bg-slate-50 rounded-t-xl flex flex-wrap justify-between items-center gap-3">
           <div>
             <span className="font-semibold block">
-              Buku Kehadiran Bulanan ({bulanRekap}) •{" "}
-              <span className="text-blue-700">{namaMapelHeader}</span>
+              Buku Daftar Hadir •{" "}
+              <span className="text-blue-700">{namaMapelHeader}</span>{" "}
+              <span className="text-slate-500 font-normal">
+                ({kelasHeader})
+              </span>
             </span>
             <span className="text-xs text-slate-500">
-              Klik kotak tanggal untuk mengisi: H (Hadir), S (Sakit), I (Izin), A (Alpa)
+              Isi tanggal di baris atas kolom pertemuan (1–20), lalu klik kotak
+              siswa: H (Hadir), S (Sakit), I (Izin), A (Alpa)
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <input
-              type="month"
-              value={bulanRekap}
-              onChange={(e) => setBulanRekap(e.target.value)}
-              className="border rounded px-2.5 py-1.5 bg-white"
-            />
-            <select
-              value={filterKelas}
-              onChange={(e) => setFilterKelas(e.target.value)}
-              className="border rounded px-2.5 py-1.5 bg-white"
-            >
-              <option value="Semua">Semua Kelas</option>
-              {daftarKelasUnik.map((k) => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
-            </select>
             <button
-              onClick={handleExportAbsenBulanan}
+              type="button"
+              onClick={handleExportDaftarHadir}
               className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded font-medium"
             >
               Download Excel
@@ -227,58 +395,135 @@ export default function TabKehadiranNilai({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-[11px] text-center border-collapse table-fixed">
+        <div className="overflow-x-auto relative rounded-b-xl">
+          <table className="min-w-max w-full text-[11px] text-center border-collapse">
             <thead className="bg-slate-100 text-slate-700 border-b">
               <tr>
-                <th className="py-1.5 px-1 border-r w-7">No</th>
-                <th className="py-1.5 px-2 border-r text-left w-36 truncate">
-                  Nama Siswa
+                <th
+                  rowSpan={2}
+                  className="py-2 px-2 border-r border-b w-9 bg-slate-100 align-middle"
+                >
+                  NO
                 </th>
-                {daftarTanggal.map((tgl) => (
-                  <th key={tgl} className="py-1.5 px-0 border-r w-6">
-                    {tgl}
+                <th
+                  rowSpan={2}
+                  className="hidden sm:table-cell py-2 px-2.5 border-r border-b w-28 bg-slate-100 align-middle"
+                >
+                  NISN
+                </th>
+                <th
+                  rowSpan={2}
+                  className="sticky left-0 z-20 bg-slate-100 py-2 px-2.5 border-r border-b text-left w-36 sm:w-48 max-w-[145px] sm:max-w-[200px] truncate align-middle shadow-[2px_0_5px_-2px_rgba(0,0,0,0.12)]"
+                >
+                  NAMA SISWA
+                </th>
+                {DAFTAR_PERTEMUAN.map((pertemuan) => {
+                  const tglVal = tanggalPertemuan[pertemuan] || "";
+                  return (
+                    <th
+                      key={`tgl-${pertemuan}`}
+                      className="p-0.5 border-r border-b w-8 min-w-[32px] h-20 bg-white align-middle relative group"
+                      title={`Isi tanggal Pertemuan ke-${pertemuan} (format: dd/mm/yyyy)`}
+                    >
+                      <div className="flex flex-col items-center justify-center h-full w-full relative">
+                        <input
+                          type="text"
+                          value={tglVal}
+                          placeholder="dd/mm/yyyy"
+                          onChange={(e) =>
+                            handleUbahTanggalPertemuan(
+                              pertemuan,
+                              e.target.value
+                            )
+                          }
+                          style={{
+                            writingMode: "vertical-rl",
+                            transform: "rotate(180deg)",
+                          }}
+                          className="w-6 h-[72px] text-[10px] font-medium text-slate-700 text-center bg-transparent focus:bg-blue-50 focus:outline-none rounded cursor-text placeholder:text-slate-300"
+                        />
+                        <input
+                          type="date"
+                          aria-label={`Pilih tanggal pertemuan ${pertemuan}`}
+                          onChange={(e) =>
+                            handleUbahTanggalPertemuan(
+                              pertemuan,
+                              e.target.value
+                            )
+                          }
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 w-3.5 h-3.5 absolute bottom-0.5 right-0.5 cursor-pointer"
+                        />
+                      </div>
+                    </th>
+                  );
+                })}
+                <th
+                  colSpan={4}
+                  className="py-1.5 px-1 border-b bg-slate-200/70 font-bold text-slate-800"
+                >
+                  JUMLAH
+                </th>
+              </tr>
+
+              <tr>
+                {DAFTAR_PERTEMUAN.map((pertemuan) => (
+                  <th
+                    key={`no-${pertemuan}`}
+                    className="py-1.5 px-1 border-r w-8 min-w-[32px] bg-slate-100 font-semibold"
+                  >
+                    {pertemuan}
                   </th>
                 ))}
-                <th className="py-1.5 px-0.5 border-r w-6 bg-emerald-50 text-emerald-800">
+                <th className="py-1.5 px-1 border-r w-7 min-w-[28px] bg-emerald-50 text-emerald-800">
                   H
                 </th>
-                <th className="py-1.5 px-0.5 border-r w-6 bg-amber-50 text-amber-800">
+                <th className="py-1.5 px-1 border-r w-7 min-w-[28px] bg-amber-50 text-amber-800">
                   S
                 </th>
-                <th className="py-1.5 px-0.5 border-r w-6 bg-blue-50 text-blue-800">
+                <th className="py-1.5 px-1 border-r w-7 min-w-[28px] bg-blue-50 text-blue-800">
                   I
                 </th>
-                <th className="py-1.5 px-0.5 w-6 bg-red-50 text-red-800">A</th>
+                <th className="py-1.5 px-1 w-7 min-w-[28px] bg-red-50 text-red-800">
+                  A
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
               {siswaTerfilter.map((s, idx) => {
-                const absenBulanIni = kehadiranSesuaiMapel.filter(
-                  (k) =>
-                    k.siswaId === s.id && k.tanggal.startsWith(bulanRekap)
+                const absenSiswaIni = kehadiranSesuaiMapel.filter(
+                  (k) => k.siswaId === s.id && k.tanggal.startsWith("P-")
                 );
-                const h = absenBulanIni.filter((a) => a.status === "Hadir").length;
-                const sk = absenBulanIni.filter((a) => a.status === "Sakit").length;
-                const iz = absenBulanIni.filter((a) => a.status === "Izin").length;
-                const al = absenBulanIni.filter((a) => a.status === "Alpa").length;
+                const h = absenSiswaIni.filter(
+                  (a) => a.status === "Hadir"
+                ).length;
+                const sk = absenSiswaIni.filter(
+                  (a) => a.status === "Sakit"
+                ).length;
+                const iz = absenSiswaIni.filter(
+                  (a) => a.status === "Izin"
+                ).length;
+                const al = absenSiswaIni.filter(
+                  (a) => a.status === "Alpa"
+                ).length;
 
                 return (
-                  <tr key={s.id} className="hover:bg-slate-50">
-                    <td className="py-1.5 px-1 border-r">{idx + 1}</td>
+                  <tr key={s.id} className="group bg-white hover:bg-slate-50">
+                    <td className="py-2 px-2 border-r bg-white group-hover:bg-slate-50">
+                      {idx + 1}
+                    </td>
+                    <td className="hidden sm:table-cell py-2 px-2.5 border-r text-slate-500 bg-white group-hover:bg-slate-50">
+                      {s.nisn}
+                    </td>
                     <td
-                      className="py-1.5 px-2 border-r text-left font-medium truncate"
+                      className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 py-2 px-2.5 border-r text-left font-medium truncate w-36 sm:w-48 max-w-[145px] sm:max-w-[200px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.12)]"
                       title={s.nama}
                     >
                       {s.nama}
                     </td>
-                    {daftarTanggal.map((tgl) => {
-                      const tglStr = `${bulanRekap}-${String(tgl).padStart(
-                        2,
-                        "0"
-                      )}`;
-                      const found = absenBulanIni.find(
-                        (k) => k.tanggal === tglStr
+                    {DAFTAR_PERTEMUAN.map((pertemuan) => {
+                      const kodePertemuan = formatKodePertemuan(pertemuan);
+                      const found = absenSiswaIni.find(
+                        (k) => k.tanggal === kodePertemuan
                       );
                       const kode = found ? MAP_STATUS_KE_KODE[found.status] : "";
 
@@ -295,24 +540,26 @@ export default function TabKehadiranNilai({
 
                       return (
                         <td
-                          key={tgl}
-                          onClick={() => handleKlikSelTanggal(s.id, tgl)}
-                          className={`py-1.5 px-0 border-r cursor-pointer select-none transition ${warnaSel}`}
+                          key={pertemuan}
+                          onClick={() =>
+                            handleKlikSelPertemuan(s.id, pertemuan)
+                          }
+                          className={`py-2 px-1 border-r cursor-pointer select-none transition ${warnaSel}`}
                         >
                           {kode || "-"}
                         </td>
                       );
                     })}
-                    <td className="py-1.5 px-0.5 border-r font-bold text-emerald-700 bg-emerald-50/40">
+                    <td className="py-2 px-1 border-r font-bold text-emerald-700 bg-emerald-50/40">
                       {h}
                     </td>
-                    <td className="py-1.5 px-0.5 border-r font-bold text-amber-700 bg-amber-50/40">
+                    <td className="py-2 px-1 border-r font-bold text-amber-700 bg-amber-50/40">
                       {sk}
                     </td>
-                    <td className="py-1.5 px-0.5 border-r font-bold text-blue-700 bg-blue-50/40">
+                    <td className="py-2 px-1 border-r font-bold text-blue-700 bg-blue-50/40">
                       {iz}
                     </td>
-                    <td className="py-1.5 px-0.5 font-bold text-red-700 bg-red-50/40">
+                    <td className="py-2 px-1 font-bold text-red-700 bg-red-50/40">
                       {al}
                     </td>
                   </tr>
@@ -325,32 +572,97 @@ export default function TabKehadiranNilai({
     );
   }
 
-    const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
-    const tugasTuntas = asistensiSesuaiMapel.filter(
-      (d) => d.siswaId === siswa.id && d.status === "Tuntas"
+      const jumlahTanggalTerisi = DAFTAR_PERTEMUAN.filter(
+    (p) => (tanggalPertemuan[p] || "").trim().length > 0
+  ).length;
+
+  const totalBobot =
+    Number(bobot.kehadiran) +
+    Number(bobot.tugas) +
+    Number(bobot.uts) +
+    Number(bobot.uas);
+
+   const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
+    // 1. Ambil daftar nomor tugas yang valid & aktif pada mapel ini (nomorTugas)
+    const nomorTugasValid = new Set(
+      tugasSesuaiMapel.map((t) => Number(t.nomorTugas))
     );
-    const totalNilai = tugasTuntas.reduce(
-      (acc, cur) => acc + Number(cur.nilaiAngka || 0),
+
+    // 2. Saring asistensi "Tuntas" milik siswa HANYA untuk nomor tugas valid & cegah duplikat per tugasKe
+    const mapTugasTuntasUnik = new Map<number, number>();
+
+    asistensiSesuaiMapel.forEach((d) => {
+      const noTugas = Number(d.tugasKe);
+      if (
+        d.siswaId === siswa.id &&
+        d.status === "Tuntas" &&
+        nomorTugasValid.has(noTugas)
+      ) {
+        const nilaiSebelumnya = mapTugasTuntasUnik.get(noTugas) ?? 0;
+        const nilaiBaru = Number(d.nilaiAngka || 0);
+        if (nilaiBaru >= nilaiSebelumnya) {
+          mapTugasTuntasUnik.set(noTugas, nilaiBaru);
+        }
+      }
+    });
+
+    // 3. Hitung jumlah tuntas & rata-rata dari tugas unik yang valid
+    const jumlahTuntas = mapTugasTuntasUnik.size;
+    const totalNilaiTugas = Array.from(mapTugasTuntasUnik.values()).reduce(
+      (acc, val) => acc + val,
       0
     );
-    const rataRata =
-      tugasTuntas.length > 0
-        ? Math.round(totalNilai / tugasTuntas.length)
-        : 0;
-    const predikat =
-      tugasTuntas.length > 0 ? hitungNilaiHurufAkhir(rataRata) : "-";
 
-    const absenSiswa = kehadiranSesuaiMapel.filter((k) => k.siswaId === siswa.id);
+    const totalTugas = tugasSesuaiMapel.length;
+    const nilaiTugas =
+      totalTugas > 0
+        ? Math.min(100, Math.round((totalNilaiTugas / totalTugas) * 10) / 10)
+        : 0;
+
+    const absenSiswa = kehadiranSesuaiMapel.filter(
+      (k) => k.siswaId === siswa.id && k.tanggal.startsWith("P-")
+    );
     const jmlHadir = absenSiswa.filter((k) => k.status === "Hadir").length;
 
-    return {
+    const nilaiKehadiran =
+      jumlahTanggalTerisi > 0
+        ? Math.min(
+            100,
+            Math.round((jmlHadir / jumlahTanggalTerisi) * 100 * 10) / 10
+          )
+        : 0;
+
+    const utsStr = nilaiUjian[siswa.id]?.uts ?? "";
+    const uasStr = nilaiUjian[siswa.id]?.uas ?? "";
+    const nilaiUts = utsStr !== "" ? Number(utsStr) || 0 : 0;
+    const nilaiUas = uasStr !== "" ? Number(uasStr) || 0 : 0;
+
+    const skorAkhirMentah =
+      (nilaiKehadiran * Number(bobot.kehadiran)) / 100 +
+      (nilaiTugas * Number(bobot.tugas)) / 100 +
+      (nilaiUts * Number(bobot.uts)) / 100 +
+      (nilaiUas * Number(bobot.uas)) / 100;
+
+    const skorAkhir = Math.round(skorAkhirMentah * 100) / 100;
+    const isTercapai = skorAkhir >= Number(kktp.batasMinimal || 0);
+    const statusKktp = isTercapai
+      ? kktp.labelKetercapaian
+      : `Belum ${kktp.labelKetercapaian}`;
+
+       return {
       ...siswa,
-      jumlahTuntas: tugasTuntas.length,
-      totalTugas: tugasSesuaiMapel.length,
+      jumlahTuntas,
+      totalTugas,
       jmlHadir,
-      totalPertemuan: absenSiswa.length,
-      rataRata: tugasTuntas.length > 0 ? rataRata : "-",
-      predikat,
+      nilaiKehadiran,
+      nilaiTugas,
+      utsStr,
+      uasStr,
+      nilaiUts,
+      nilaiUas,
+      skorAkhir,
+      isTercapai,
+      statusKktp,
     };
   });
 
@@ -360,74 +672,277 @@ export default function TabKehadiranNilai({
       NISN: r.nisn,
       "Nama Siswa": r.nama,
       Kelas: r.kelas,
-      "Tugas Tuntas": `${r.jumlahTuntas}/${r.totalTugas}`,
-      Kehadiran: `${r.jmlHadir}/${r.totalPertemuan}`,
-      "Nilai Akhir Angka": r.rataRata,
-      "Nilai Akhir Huruf": r.predikat,
+      Kehadiran: r.nilaiKehadiran,
+      "Rata-rata Tugas": r.nilaiTugas,
+      UTS: r.utsStr !== "" ? r.nilaiUts : 0,
+      UAS: r.uasStr !== "" ? r.nilaiUas : 0,
+      "Skor Akhir": r.skorAkhir,
+      [`Keterangan (KKTP ${kktp.batasMinimal})`]: r.statusKktp,
     }));
     const ws = XLSX.utils.json_to_sheet(dataExcel);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Nilai_Akhir");
-    XLSX.writeFile(wb, `Rekap_Nilai_${namaMapelHeader}_${filterKelas}.xlsx`);
+    XLSX.writeFile(wb, `Rekap_Nilai_${namaMapelHeader}_${kelasHeader}.xlsx`);
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-      <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
-        <span className="font-semibold">
-          Rekap Nilai Akhir Siswa •{" "}
-          <span className="text-blue-700">{namaMapelHeader}</span>
-        </span>
-        <div className="flex flex-wrap gap-2 text-xs">
-          <select
-            value={filterKelas}
-            onChange={(e) => setFilterKelas(e.target.value)}
-            className="border rounded px-2.5 py-1.5 bg-white"
-          >
-            <option value="Semua">Semua Kelas</option>
-            {daftarKelasUnik.map((k) => (
-              <option key={k} value={k}>
-                {k}
-              </option>
-            ))}
-          </select>
+    <div className="bg-white rounded-xl shadow-sm border border-slate-200">
+      <div className="p-4 border-b bg-slate-50 rounded-t-xl space-y-3">
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <span className="font-semibold block">
+              Rekap Nilai Akhir Siswa •{" "}
+              <span className="text-blue-700">{namaMapelHeader}</span>{" "}
+              <span className="text-slate-500 font-normal">
+                ({kelasHeader})
+              </span>
+            </span>
+            <span className="text-xs text-slate-500">
+              Pertemuan terlaksana tercatat:{" "}
+              <strong>{jumlahTanggalTerisi} pertemuan</strong> (berdasarkan
+              tanggal terisi di Daftar Hadir)
+            </span>
+          </div>
           <button
+            type="button"
             onClick={handleExportNilai}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded font-medium"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded font-medium text-xs"
           >
             Download Excel Nilai Akhir
           </button>
         </div>
+
+        {/* PENGATURAN BOBOT PERSENTASE PENILAIAN */}
+        <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold text-slate-700">
+            Bobot Penilaian (%):
+          </span>
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">Kehadiran</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={bobot.kehadiran}
+              onChange={(e) => handleUbahBobot("kehadiran", e.target.value)}
+              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+            />
+            <span>%</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">Tugas</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={bobot.tugas}
+              onChange={(e) => handleUbahBobot("tugas", e.target.value)}
+              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+            />
+            <span>%</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">UTS</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={bobot.uts}
+              onChange={(e) => handleUbahBobot("uts", e.target.value)}
+              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+            />
+            <span>%</span>
+          </label>
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">UAS</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={bobot.uas}
+              onChange={(e) => handleUbahBobot("uas", e.target.value)}
+              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+            />
+            <span>%</span>
+          </label>
+          <span
+            className={`ml-auto px-2.5 py-1 rounded font-semibold ${
+              totalBobot === 100
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-rose-50 text-rose-700 border border-rose-200"
+            }`}
+          >
+            Total Bobot: {totalBobot}% {totalBobot !== 100 && "(Harus 100%)"}
+          </span>
+        </div>
+
+        {/* PENGATURAN KKTP & ISTILAH KETERCAPAIAN */}
+        <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-wrap items-center gap-3 text-xs">
+          <span className="font-semibold text-slate-700">
+            Kriteria Ketuntasan (KKTP):
+          </span>
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">Nilai Minimal</span>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={kktp.batasMinimal}
+              onChange={(e) =>
+                handleUbahKktp({
+                  ...kktp,
+                  batasMinimal: Math.max(
+                    0,
+                    Math.min(100, Number(e.target.value) || 0)
+                  ),
+                })
+              }
+              className="w-16 border rounded px-2 py-1 text-center font-bold text-blue-700"
+            />
+          </label>
+
+          <label className="flex items-center gap-1.5">
+            <span className="text-slate-600">Istilah Ketercapaian</span>
+            <select
+              value={kktp.labelKetercapaian}
+              onChange={(e) =>
+                handleUbahKktp({
+                  ...kktp,
+                  labelKetercapaian: e.target.value as
+                    | "Tuntas"
+                    | "Kompeten"
+                    | "Mampu",
+                })
+              }
+              className="border rounded px-2.5 py-1 bg-slate-50 font-semibold text-slate-800"
+            >
+              <option value="Tuntas">Tuntas</option>
+              <option value="Kompeten">Kompeten</option>
+              <option value="Mampu">Mampu</option>
+            </select>
+          </label>
+
+          <span className="text-[11px] text-slate-500">
+            Status otomatis:{" "}
+            <strong className="text-emerald-700">
+              {kktp.labelKetercapaian}
+            </strong>{" "}
+            /{" "}
+            <strong className="text-rose-700">
+              Belum {kktp.labelKetercapaian}
+            </strong>
+          </span>
+        </div>
       </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left">
+
+      <div className="overflow-x-auto relative rounded-b-xl">
+        <table className="min-w-max w-full text-xs sm:text-sm text-left">
           <thead className="bg-slate-50 border-b text-slate-600">
             <tr>
-              <th className="p-3">No</th>
-              <th className="p-3">NISN</th>
-              <th className="p-3">Nama Siswa</th>
-              <th className="p-3">Kelas</th>
-              <th className="p-3">Tugas Tuntas</th>
-              <th className="p-3">Kehadiran</th>
-              <th className="p-3">Nilai Akhir (Angka)</th>
-              <th className="p-3">Predikat</th>
+              <th className="hidden sm:table-cell p-3 bg-slate-50">No</th>
+              <th className="hidden md:table-cell p-3 bg-slate-50">NISN</th>
+              <th className="sticky left-0 z-20 bg-slate-50 p-3 max-w-[150px] sm:max-w-none truncate shadow-[2px_0_5px_-2px_rgba(0,0,0,0.12)]">
+                Nama Siswa
+              </th>
+              <th className="p-3 text-center">
+                Kehadiran
+                <span className="block text-[10px] font-normal text-slate-400">
+                  ({bobot.kehadiran}%)
+                </span>
+              </th>
+              <th className="p-3 text-center">
+                Rata-rata Tugas
+                <span className="block text-[10px] font-normal text-slate-400">
+                  ({bobot.tugas}%)
+                </span>
+              </th>
+                            <th className="p-3 text-center w-24">
+                UTS
+                <span className="block text-[10px] font-normal text-slate-400">
+                  ({bobot.uts}%)
+                </span>
+              </th>
+              <th className="p-3 text-center w-24">
+                UAS
+                <span className="block text-[10px] font-normal text-slate-400">
+                  ({bobot.uas}%)
+                </span>
+              </th>
+              <th className="p-3 text-center bg-emerald-50/60 text-emerald-900">
+                Skor Akhir
+              </th>
+              <th className="p-3 text-center">Keterangan</th>
             </tr>
           </thead>
           <tbody className="divide-y">
             {rekapNilaiSiswa.map((r, idx) => (
-              <tr key={r.id}>
-                <td className="p-3">{idx + 1}</td>
-                <td className="p-3 text-slate-500">{r.nisn}</td>
-                <td className="p-3 font-medium">{r.nama}</td>
-                <td className="p-3">{r.kelas}</td>
-                <td className="p-3">
-                  {r.jumlahTuntas} / {r.totalTugas}
+              <tr key={r.id} className="group bg-white hover:bg-slate-50">
+                <td className="hidden sm:table-cell p-3">{idx + 1}</td>
+                <td className="hidden md:table-cell p-3 text-slate-500">
+                  {r.nisn}
                 </td>
-                <td className="p-3">
-                  {r.jmlHadir} / {r.totalPertemuan} Hadir
+                <td
+                  className="sticky left-0 z-10 bg-white group-hover:bg-slate-50 p-3 font-medium max-w-[150px] sm:max-w-none truncate shadow-[2px_0_5px_-2px_rgba(0,0,0,0.12)]"
+                  title={r.nama}
+                >
+                  {r.nama}
                 </td>
-                <td className="p-3 font-bold">{r.rataRata}</td>
-                <td className="p-3 font-bold text-emerald-700">{r.predikat}</td>
+                <td className="p-3 text-center">
+                  <div className="font-semibold text-slate-800">
+                    {r.nilaiKehadiran}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {r.jmlHadir}/{jumlahTanggalTerisi} hadir
+                  </div>
+                </td>
+                <td className="p-3 text-center">
+                  <div className="font-semibold text-slate-800">
+                    {r.nilaiTugas}
+                  </div>
+                  <div className="text-[10px] text-slate-400">
+                    {r.jumlahTuntas}/{r.totalTugas} tugas
+                  </div>
+                </td>
+                <td className="p-2 text-center">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    placeholder="0"
+                    value={r.utsStr}
+                    onChange={(e) =>
+                      handleUbahNilaiUjian(r.id, "uts", e.target.value)
+                    }
+                    className="w-16 border rounded px-2 py-1 text-center text-xs font-medium focus:border-blue-500 focus:outline-none bg-white"
+                  />
+                </td>
+                <td className="p-2 text-center">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    placeholder="0"
+                    value={r.uasStr}
+                    onChange={(e) =>
+                      handleUbahNilaiUjian(r.id, "uas", e.target.value)
+                    }
+                    className="w-16 border rounded px-2 py-1 text-center text-xs font-medium focus:border-blue-500 focus:outline-none bg-white"
+                  />
+                </td>
+                <td className="p-3 text-center font-bold text-emerald-800 bg-emerald-50/40">
+                  {r.skorAkhir}
+                </td>
+                <td className="p-3 text-center">
+                  <span
+                    className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${
+                      r.isTercapai
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {r.statusKktp}
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>

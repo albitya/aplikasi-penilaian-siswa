@@ -7,6 +7,7 @@ import DeviceGuru from "../DeviceGuru";
 
 export default function HalamanGuru() {
   const [guruAktif, setGuruAktif] = useState<DataGuru | null>(null);
+  const [kodeSekolahInput, setKodeSekolahInput] = useState("");
   const [kodeGuruInput, setKodeGuruInput] = useState("");
   const [pinInput, setPinInput] = useState("");
   const [errorPin, setErrorPin] = useState("");
@@ -18,71 +19,88 @@ export default function HalamanGuru() {
   const [dataAsistensi, setDataAsistensi] = useState<LogAsistensi[]>([]);
   const [dataKehadiran, setDataKehadiran] = useState<Kehadiran[]>([]);
 
-  const ambilData = useCallback(async (tampilkanLoading = false) => {
-    if (tampilkanLoading) setLoading(true);
-    const [resSiswa, resTugas, resAsistensi, resKehadiran] = await Promise.all([
-      supabase.from("siswa").select("*").order("nama", { ascending: true }),
-      supabase
-        .from("penugasan")
+  const ambilData = useCallback(
+    async (tampilkanLoading = false) => {
+      if (!guruAktif) {
+        if (tampilkanLoading) setLoading(false);
+        return;
+      }
+
+      if (tampilkanLoading) setLoading(true);
+
+      let querySiswa = supabase
+        .from("siswa")
         .select("*")
-        .order("nomor_tugas", { ascending: true }),
-      supabase
-        .from("log_asistensi")
-        .select("*")
-        .order("id", { ascending: false }),
-      supabase.from("kehadiran").select("*"),
-    ]);
+        .order("nama", { ascending: true });
 
-    if (resSiswa.data) setDaftarSiswa(resSiswa.data);
+      if (guruAktif.sekolah_id) {
+        querySiswa = querySiswa.eq("sekolah_id", guruAktif.sekolah_id);
+      }
 
-        if (resTugas.data) {
-      setDaftarTugas(
-        resTugas.data.map((t) => ({
-          id: t.id,
-          nomorTugas: t.nomor_tugas,
-          materi: t.materi,
-          idPlotting: t.id_plotting || null,
-        }))
-      );
-    }
+      const [resSiswa, resTugas, resAsistensi, resKehadiran] = await Promise.all([
+        querySiswa,
+        supabase
+          .from("penugasan")
+          .select("*")
+          .order("nomor_tugas", { ascending: true }),
+        supabase
+          .from("log_asistensi")
+          .select("*")
+          .order("id", { ascending: false }),
+        supabase.from("kehadiran").select("*"),
+      ]);
 
+      if (resSiswa.data) setDaftarSiswa(resSiswa.data);
 
-        if (resAsistensi.data) {
-      setDataAsistensi(
-        resAsistensi.data.map((a) => ({
-          id: a.id,
-          siswaId: a.siswa_id,
-          namaSiswa: a.nama_siswa,
-          kelas: a.kelas,
-          tugasKe: a.tugas_ke,
-          materi: a.materi,
-          tglPengajuan: a.tgl_pengajuan,
-          tglPeriksa: a.tgl_periksa || "-",
-          responGuru: a.respon_guru || "Menunggu Respon",
-          status: a.status || "-",
-          nilaiHuruf: a.nilai_huruf || "-",
-          nilaiAngka: a.nilai_angka ?? "-",
-          catatanGuru: a.catatan_guru || "-",
-          idPlotting: a.id_plotting || null,
-          pemeriksaNama: a.pemeriksa_nama || "-",
-          waktuRespon: a.waktu_respon || "-",
-        }))
-      );
-    }
+      if (resTugas.data) {
+        setDaftarTugas(
+          resTugas.data.map((t) => ({
+            id: t.id,
+            nomorTugas: t.nomor_tugas,
+            materi: t.materi,
+            idPlotting: t.id_plotting || null,
+          }))
+        );
+      }
 
-    if (resKehadiran.data) {
-      setDataKehadiran(
-        resKehadiran.data.map((k) => ({
-          id: k.id,
-          siswaId: k.siswa_id,
-          tanggal: k.tanggal,
-          status: k.status,
-          idPlotting: k.id_plotting || null,
-        }))
-      );
-    }
-    if (tampilkanLoading) setLoading(false);
-  }, []);
+      if (resAsistensi.data) {
+        setDataAsistensi(
+          resAsistensi.data.map((a) => ({
+            id: a.id,
+            siswaId: a.siswa_id,
+            namaSiswa: a.nama_siswa,
+            kelas: a.kelas,
+            tugasKe: a.tugas_ke,
+            materi: a.materi,
+            tglPengajuan: a.tgl_pengajuan,
+            tglPeriksa: a.tgl_periksa || "-",
+            responGuru: a.respon_guru || "Menunggu Respon",
+            status: a.status || "-",
+            nilaiHuruf: a.nilai_huruf || "-",
+            nilaiAngka: a.nilai_angka ?? "-",
+            catatanGuru: a.catatan_guru || "-",
+            idPlotting: a.id_plotting || null,
+            pemeriksaNama: a.pemeriksa_nama || "-",
+            waktuRespon: a.waktu_respon || "-",
+          }))
+        );
+      }
+
+      if (resKehadiran.data) {
+        setDataKehadiran(
+          resKehadiran.data.map((k) => ({
+            id: k.id,
+            siswaId: k.siswa_id,
+            tanggal: k.tanggal,
+            status: k.status,
+            idPlotting: k.id_plotting || null,
+          }))
+        );
+      }
+      if (tampilkanLoading) setLoading(false);
+    },
+    [guruAktif]
+  );
 
   useEffect(() => {
     ambilData(true);
@@ -109,7 +127,65 @@ export default function HalamanGuru() {
     };
   }, [ambilData]);
 
-    const handleSimpanValidasi = async (
+  const handleLoginGuru = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sekolahBersih = kodeSekolahInput.trim().toLowerCase();
+    const kodeBersih = kodeGuruInput.trim().toLowerCase();
+    const pinBersih = pinInput.trim();
+    if (!sekolahBersih || !kodeBersih || !pinBersih) return;
+
+    setSedangCekLogin(true);
+
+       const { data: sekolahData, error: errSekolah } = await supabase
+      .from("data_sekolah")
+      .select("id, kode_sekolah, nama_sekolah, is_active")
+      .ilike("kode_sekolah", sekolahBersih)
+      .maybeSingle();
+
+    if (errSekolah) {
+      setSedangCekLogin(false);
+      setErrorPin(`Gagal terhubung ke database: ${errSekolah.message}`);
+      return;
+    }
+
+    if (!sekolahData) {
+      setSedangCekLogin(false);
+      setErrorPin("Kode Sekolah tidak ditemukan! Periksa kembali.");
+      return;
+    }
+
+        const { data, error } = await supabase
+      .from("data_guru")
+      .select("*")
+      .eq("sekolah_id", sekolahData.id)
+      .ilike("kode_guru", kodeBersih)
+      .eq("pin", pinBersih)
+      .maybeSingle();
+
+    setSedangCekLogin(false);
+
+    if (error) {
+      setErrorPin(`Terjadi kesalahan sistem: ${error.message}`);
+      return;
+    }
+
+    if (!data) {
+      setErrorPin("Kode Guru atau PIN salah untuk sekolah ini!");
+      return;
+    }
+
+    setGuruAktif({
+      ...data,
+      data_sekolah: {
+        kode_sekolah: sekolahData.kode_sekolah,
+        nama_sekolah: sekolahData.nama_sekolah,
+      },
+    });
+    setErrorPin("");
+    setPinInput("");
+  };
+
+  const handleSimpanValidasi = async (
     id: number,
     status: "Belum Tuntas" | "Tuntas",
     nilaiHuruf: string,
@@ -121,7 +197,7 @@ export default function HalamanGuru() {
     const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
     const catatanFinal = catatan || "-";
 
-        const { error } = await supabase
+    const { error } = await supabase
       .from("log_asistensi")
       .update({
         tgl_periksa: tglHariIni,
@@ -143,88 +219,46 @@ export default function HalamanGuru() {
     await ambilData(false);
   };
 
-  const handleLoginGuru = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const kodeBersih = kodeGuruInput.trim().toLowerCase();
-    const pinBersih = pinInput.trim();
-    if (!kodeBersih || !pinBersih) return;
-
-    setSedangCekLogin(true);
-    const { data, error } = await supabase
-      .from("data_guru")
-      .select("*")
-      .eq("kode_guru", kodeBersih)
-      .eq("pin", pinBersih)
-      .single();
-
-    setSedangCekLogin(false);
-
-    if (error || !data) {
-      setErrorPin("Kode Guru atau PIN salah! Periksa kembali akun Anda.");
-      return;
-    }
-
-    setGuruAktif(data);
-    setErrorPin("");
-    setPinInput("");
-  };
-
-  return (
-    <div className="min-h-screen bg-slate-100 p-4 md:p-8 text-slate-800">
-      <div className="max-w-6xl mx-auto">
-        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-sm mb-4 sm:mb-6 flex flex-col sm:flex-row justify-between items-center gap-3 text-center sm:text-left">
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              PANEL KONTROL GURU
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
-              {guruAktif ? (
-                <>
-                  Guru Aktif:{" "}
-                  <strong className="text-slate-800">{guruAktif.nama_guru}</strong>{" "}
-                  ({guruAktif.kode_guru}) •{" "}
-                </>
-              ) : (
-                <>Sistem Kontrol Asistensi Siswa & Guru • </>
-              )}
-              <span className="text-emerald-600 font-semibold">● Live Sync</span>
-            </p>
-          </div>
-
-          {guruAktif && (
-            <button
-              onClick={() => setGuruAktif(null)}
-              className="w-full sm:w-auto bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2 rounded-lg text-xs font-semibold transition"
-            >
-              Keluar / Kunci Panel
-            </button>
-          )}
-        </div>
-
+    return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-6">
+      <div className="max-w-7xl mx-auto">
         {!guruAktif ? (
-          <div className="max-w-md mx-auto mt-6">
-            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 space-y-5">
-              <div className="text-center space-y-1.5">
-                <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto font-bold text-xl">
-                  🔐
-                </div>
-                <h2 className="text-lg sm:text-xl font-bold text-slate-900">
-                  Login Kontrol Guru
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-500">
-                  Masukkan <strong>Kode Guru</strong> dan <strong>PIN</strong> Anda
-                  untuk membuka panel penilaian.
+          <div className="min-h-[80vh] flex items-center justify-center">
+            <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 w-full max-w-md">
+              <div className="mb-6 text-center">
+                <h1 className="text-xl font-bold text-slate-900">
+                  G U R U - S i M o n A S 
+                </h1>
+                <p className="text-xs text-slate-500 mt-1">
+                  Login Guru Sistem Monitoring dan Asesmen Siswa
                 </p>
               </div>
 
               <form onSubmit={handleLoginGuru} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Kode Sekolah
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="kode sekolah"
+                    value={kodeSekolahInput}
+                    onChange={(e) => {
+                      setKodeSekolahInput(e.target.value);
+                      if (errorPin) setErrorPin("");
+                    }}
+                    className="w-full border border-slate-300 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 rounded-xl px-4 py-3 text-base font-medium text-slate-900 outline-none transition"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Kode / Username Guru
                   </label>
                   <input
                     type="text"
-                    placeholder="Contoh: akbar"
+                    placeholder="username"
                     value={kodeGuruInput}
                     onChange={(e) => {
                       setKodeGuruInput(e.target.value);
@@ -266,6 +300,12 @@ export default function HalamanGuru() {
                 >
                   {sedangCekLogin ? "Memeriksa Akun..." : "Masuk Panel Guru"}
                 </button>
+
+{/* Tambahkan teks pembuat aplikasi di sini */}
+        <p className="text-center text-xs text-slate-400 mt-4">
+          Created by: Albitya Technology
+        </p>
+
               </form>
             </div>
           </div>

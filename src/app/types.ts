@@ -3,6 +3,7 @@ export type Siswa = {
   nisn: string;
   nama: string;
   kelas: string;
+  sekolah_id?: string | null;
 };
 
 export type Penugasan = {
@@ -29,6 +30,10 @@ export type LogAsistensi = {
   idPlotting?: string | null;
   pemeriksaNama?: string; // <-- Tambahkan baris ini
   waktuRespon?: string;   // <-- Tambahkan baris ini
+  fileTugasUrl?: string | null;
+  linkTugasEksternal?: string | null;
+  namaFileAsli?: string | null;
+
 };
 
 export const KONVERSI_NILAI: Record<string, number> = {
@@ -97,9 +102,44 @@ export interface PlottingMengajar {
 
 export interface DataGuru {
   id: string;
+  sekolah_id?: string;
   kode_guru: string;
   nama_guru: string;
   pin: string;
   is_admin: boolean;
+  is_super_admin?: boolean;
+  data_sekolah?: {
+    kode_sekolah: string;
+    nama_sekolah: string;
+  } | null;
+  fileTugasUrl?: string | null;
+  linkTugasEksternal?: string | null;
+  namaFileAsli?: string | null;
+}
+
+export interface DataSekolah {
+  id: string;
+  kode_sekolah: string;
+  nama_sekolah: string;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface DataGuru {
+  id: string;
+  sekolah_id?: string;
+  kode_guru: string;
+  nama_guru: string;
+  pin: string;
+  is_admin: boolean;
+  is_super_admin?: boolean;
+  data_sekolah?: {
+  kode_sekolah: string;
+  nama_sekolah: string;
+  } | null;
+  fileTugasUrl?: string | null;
+  linkTugasEksternal?: string | null;
+  namaFileAsli?: string | null;
+
 }
 

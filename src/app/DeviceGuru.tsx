@@ -76,7 +76,7 @@ export default function DeviceGuru({
   const [namaSiswaBaru, setNamaSiswaBaru] = useState("");
   const [nisnBaru, setNisnBaru] = useState("");
   const [kelasSiswaBaru, setKelasSiswaBaru] = useState("");
-  const [nomorTugasBaru, setNomorTugasBaru] = useState<number>(4);
+  const [nomorTugasBaru, setNomorTugasBaru] = useState<string>("");
   const [materiTugasBaru, setMateriTugasBaru] = useState("");
 
   const [editNomorTugas, setEditNomorTugas] = useState<number | null>(null);
@@ -91,22 +91,34 @@ export default function DeviceGuru({
   const [catatanInput, setCatatanInput] = useState("");
 
     // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
-  const loadDataAkademik = async (
+      const loadDataAkademik = async (
     idTpTarget?: string,
     targetGuruId: string = guruDipantauId
   ) => {
     if (guruAktif.is_admin) {
-      const { data: listG } = await supabase
+      let queryG = supabase
         .from("data_guru")
         .select("*")
         .order("nama_guru", { ascending: true });
+
+      if (guruAktif.sekolah_id) {
+        queryG = queryG.eq("sekolah_id", guruAktif.sekolah_id);
+      }
+
+      const { data: listG } = await queryG;
       if (listG) setDaftarSemuaGuru(listG);
     }
 
-    const { data: dataTp } = await supabase
+    let queryTp = supabase
       .from("tahun_pelajaran")
       .select("*")
       .order("created_at", { ascending: false });
+
+    if (guruAktif.sekolah_id) {
+      queryTp = queryTp.eq("sekolah_id", guruAktif.sekolah_id);
+    }
+
+    const { data: dataTp } = await queryTp;
 
     if (dataTp && dataTp.length > 0) {
       setListTp(dataTp);
@@ -122,7 +134,6 @@ export default function DeviceGuru({
         .eq("id_tp", aktif.id)
         .order("nama_mapel", { ascending: true });
 
-      // Jika bukan Admin atau Admin memilih guru tertentu, filter per id_guru
       if (!guruAktif.is_admin) {
         queryPlot = queryPlot.eq("id_guru", guruAktif.id);
       } else if (targetGuruId !== "SEMUA") {
@@ -131,6 +142,10 @@ export default function DeviceGuru({
 
       const { data: dataPlot } = await queryPlot;
       setListPlotting(dataPlot || []);
+    } else {
+      setListTp([]);
+      setTpTerpilih(null);
+      setListPlotting([]);
     }
   };
 
@@ -185,6 +200,127 @@ export default function DeviceGuru({
       : false
   );
 
+  // === STATE & LOGIKA TAB HISTORI RESPONSI ===
+const [selectedLogIds, setSelectedLogIds] = useState<number[]>([]);
+const [filterLogSearch, setFilterLogSearch] = useState("");
+const [filterLogTugas, setFilterLogTugas] = useState("SEMUA");
+const [filterLogStatus, setFilterLogStatus] = useState("SEMUA");
+const [pageLogHistori, setPageLogHistori] = useState(1);
+const [isDeletingLog, setIsDeletingLog] = useState(false);
+
+const LOG_PER_PAGE = 10;
+
+// 1. Ambil semua log yang sudah direspon sesuai filter mapel/kelas aktif
+const semuaLogHistori = asistensiTerfilterMapel.filter(
+  (d) => d.responGuru === "Sudah Direspon"
+);
+
+// 2. Daftar pilihan tugas unik untuk dropdown filter
+const opsiFilterTugasLog = Array.from(
+  new Set(semuaLogHistori.map((d) => `Tugas ${d.tugasKe}: ${d.materi}`))
+);
+
+// 3. Terapkan pencarian nama/catatan, filter tugas, dan filter keputusan
+const logHistoriTerfilter = semuaLogHistori.filter((item) => {
+  const cocokCari =
+    item.namaSiswa?.toLowerCase().includes(filterLogSearch.toLowerCase()) ||
+    item.catatanGuru?.toLowerCase().includes(filterLogSearch.toLowerCase());
+  const labelTugas = `Tugas ${item.tugasKe}: ${item.materi}`;
+  const cocokTugas = filterLogTugas === "SEMUA" || labelTugas === filterLogTugas;
+  const cocokStatus =
+    filterLogStatus === "SEMUA" || item.status === filterLogStatus;
+  return cocokCari && cocokTugas && cocokStatus;
+});
+
+// 4. Hitung paginasi (10 log per halaman)
+const totalHalamanLog = Math.max(
+  1,
+  Math.ceil(logHistoriTerfilter.length / LOG_PER_PAGE)
+);
+const halamanLogAktif = Math.min(pageLogHistori, totalHalamanLog);
+const indexAwalLog = (halamanLogAktif - 1) * LOG_PER_PAGE;
+const logHistoriTampil = logHistoriTerfilter.slice(
+  indexAwalLog,
+  indexAwalLog + LOG_PER_PAGE
+);
+
+// 5. Cek apakah semua baris di halaman aktif sedang tercentang
+const semuaDiHalamanTercentang =
+  logHistoriTampil.length > 0 &&
+  logHistoriTampil.every((item) => selectedLogIds.includes(item.id));
+
+const togglePilihSatuLog = (id: number) => {
+  setSelectedLogIds((prev) =>
+    prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  );
+};
+
+const togglePilihSemuaHalaman = () => {
+  const idsHalamanIni = logHistoriTampil.map((item) => item.id);
+  if (semuaDiHalamanTercentang) {
+    setSelectedLogIds((prev) =>
+      prev.filter((id) => !idsHalamanIni.includes(id))
+    );
+  } else {
+    setSelectedLogIds((prev) => Array.from(new Set([...prev, ...idsHalamanIni])));
+  }
+};
+
+// 6. Hapus log yang dicentang
+const handleHapusLogTerpilih = async () => {
+  if (selectedLogIds.length === 0) return;
+  const konfirmasi = window.confirm(
+    `Yakin ingin menghapus ${selectedLogIds.length} log responsi yang dicentang? Tindakan ini tidak dapat dibatalkan.`
+  );
+  if (!konfirmasi) return;
+
+  setIsDeletingLog(true);
+  try {
+    const { error } = await supabase
+      .from("log_asistensi")
+      .delete()
+      .in("id", selectedLogIds);
+
+    if (error) throw error;
+
+    setSelectedLogIds([]);
+    alert("Log terpilih berhasil dihapus.");
+    // Panggil fungsi refresh data Anda di sini (misal: fetchAsistensi() atau window.location.reload())
+  } catch (err: any) {
+    alert("Gagal menghapus log: " + err.message);
+  } finally {
+    setIsDeletingLog(false);
+  }
+};
+
+// 7. Reset semua log pada filter aktif
+const handleResetSemuaLog = async () => {
+  if (semuaLogHistori.length === 0) return;
+  const konfirmasi = window.confirm(
+    `PERINGATAN: Anda akan menghapus SELURUH (${semuaLogHistori.length}) riwayat log responsi pada mata pelajaran/kelas ini.\n\nLanjutkan reset log?`
+  );
+  if (!konfirmasi) return;
+
+  setIsDeletingLog(true);
+  try {
+    const semuaIds = semuaLogHistori.map((item) => item.id);
+    const { error } = await supabase
+      .from("log_asistensi")
+      .delete()
+      .in("id", semuaIds);
+
+    if (error) throw error;
+
+    setSelectedLogIds([]);
+    setPageLogHistori(1);
+    alert("Seluruh log responsi berhasil di-reset.");
+    // Panggil fungsi refresh data Anda di sini
+  } catch (err: any) {
+    alert("Gagal mereset log: " + err.message);
+  } finally {
+    setIsDeletingLog(false);
+  }
+};
 
   // Objek plotting aktif (jika Mapel & Kelas spesifik sudah dipilih)
   const plottingAktifSaatIni = listPlotting.find(
@@ -397,16 +533,18 @@ export default function DeviceGuru({
     alert("Data siswa berhasil dihapus!");
   };
 
-      const handleTambahTugas = async (e: React.FormEvent) => {
+        const handleTambahTugas = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!materiTugasBaru.trim()) return;
+    const nomorAngka = Number(nomorTugasBaru);
+    if (!nomorAngka || nomorAngka < 1 || !materiTugasBaru.trim()) return;
+
     if (!plottingAktifSaatIni) {
       alert(
         "Pilih Mata Pelajaran dan Kelas spesifik di bagian atas terlebih dahulu sebelum menambah tugas!"
       );
       return;
     }
-    if (tugasTerfilterMapel.some((t) => t.nomorTugas === nomorTugasBaru)) {
+    if (tugasTerfilterMapel.some((t) => t.nomorTugas === nomorAngka)) {
       alert("Nomor tugas tersebut sudah ada di mapel & kelas ini!");
       return;
     }
@@ -415,7 +553,7 @@ export default function DeviceGuru({
       .from("penugasan")
       .insert([
         {
-          nomor_tugas: nomorTugasBaru,
+          nomor_tugas: nomorAngka,
           materi: materiTugasBaru.trim(),
           id_plotting: plottingAktifSaatIni.id,
         },
@@ -433,13 +571,13 @@ export default function DeviceGuru({
         ...daftarTugas,
         {
           id: data?.id,
-          nomorTugas: nomorTugasBaru,
+          nomorTugas: nomorAngka,
           materi: materiTugasBaru.trim(),
           idPlotting: plottingAktifSaatIni.id,
         },
       ].sort((a, b) => a.nomorTugas - b.nomorTugas)
     );
-    setNomorTugasBaru(nomorTugasBaru + 1);
+    setNomorTugasBaru("");
     setMateriTugasBaru("");
     alert(
       `Penugasan untuk ${plottingAktifSaatIni.nama_mapel} (${plottingAktifSaatIni.nama_kelas}) berhasil disimpan!`
@@ -501,10 +639,38 @@ export default function DeviceGuru({
     );
   };
   
-  return (
+    return (
     <div className="space-y-6">
+      {/* HEADER APLIKASI */}
+            {/* HEADER APLIKASI */}
+      <header className="bg-white p-4 sm:px-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/simonas-logo-192.png"
+            alt="Logo SiMonAS"
+            className="w-10 h-10 rounded-xl object-contain shrink-0"
+          />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-800 tracking-tight leading-tight">
+              SiMonAS{" "}
+              <span className="font-normal text-slate-400 mx-1">-</span>{" "}
+              <span className="font-medium text-slate-600 text-base sm:text-lg">
+                Sistem Monitoring dan Asesmen Siswa
+              </span>
+            </h1>
+          </div>
+        </div>
+
+        <div className="text-xs font-semibold text-slate-600 px-1 py-1 w-fit">
+          {guruAktif.is_admin ? "Panel Admin & Guru" : "Created by: Albitya Technology"}
+        </div>
+
+      </header>
+
+
       {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+
         <div className="flex flex-wrap items-center gap-3">
                     {guruAktif.is_admin && (
             <div>
@@ -620,8 +786,49 @@ export default function DeviceGuru({
           </div>
         )}
       </div>
+      
+                  {/* IDENTITAS GURU AKTIF (TAMPIL DI SEMUA TAB) */}
+      <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
+            {((guruAktif as { nama_guru?: string; nama?: string }).nama_guru ||
+              (guruAktif as { nama?: string }).nama ||
+              "G"
+            )
+              .charAt(0)
+              .toUpperCase()}
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-slate-800">
+                {(guruAktif as { nama_guru?: string; nama?: string }).nama_guru ||
+                  (guruAktif as { nama?: string }).nama}
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                {(guruAktif as { is_admin?: boolean; role?: string }).is_admin ||
+                (guruAktif as { role?: string }).role === "admin"
+                  ? "Administrator"
+                  : "Guru Pengampu"}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Kode Guru:{" "}
+              <strong className="text-slate-700">
+                {(guruAktif as { kode_guru?: string }).kode_guru}
+              </strong>
+            </p>
+          </div>
+        </div>
 
-      {/* NAVIGASI TAB UTAMA */}
+        <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+          Tab Aktif:{" "}
+          <strong className="text-emerald-700 capitalize">
+            {tabGuru.replace("_", " ")}
+          </strong>
+        </div>
+      </div>
+
+            {/* NAVIGASI TAB UTAMA */}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setTabGuru("siswa")}
@@ -641,7 +848,7 @@ export default function DeviceGuru({
               : "bg-white text-slate-700 border"
           }`}
         >
-          Kehadiran
+          Daftar Hadir
         </button>
         <button
           onClick={() => setTabGuru("penugasan")}
@@ -759,6 +966,38 @@ export default function DeviceGuru({
                           {item.tglPengajuan})
                         </p>
                       </div>
+
+                      {/* TOMBOL LIHAT FILE / LINK TUGAS SISWA */}
+{(item.fileTugasUrl || item.linkTugasEksternal) && (
+  <div className="flex flex-wrap items-center gap-2 mt-2">
+    {item.fileTugasUrl && (
+      <a
+        href={item.fileTugasUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
+      >
+        <span>📄 Lihat / Unduh File</span>
+        {item.namaFileAsli && (
+          <span className="max-w-[140px] truncate text-[11px] font-normal text-indigo-600">
+            ({item.namaFileAsli})
+          </span>
+        )}
+      </a>
+    )}
+    {item.linkTugasEksternal && (
+      <a
+        href={item.linkTugasEksternal}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition"
+      >
+        <span>🔗 Buka Link Tugas</span>
+      </a>
+    )}
+  </div>
+)}
+
                       <button
                         onClick={() => {
                           setEditId(item.id);
@@ -773,42 +1012,34 @@ export default function DeviceGuru({
                       </button>
                     </div>
 
-                    {editId === item.id && (
+                                        {editId === item.id && (
                       <div className="bg-slate-50 p-4 rounded-lg border space-y-3 mt-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
                             <label className="block text-xs font-medium mb-1">
-                              Nilai Huruf
-                            </label>
-                            <select
-                              value={nilaiHurufInput}
-                              onChange={(e) =>
-                                handleUbahNilaiHuruf(e.target.value)
-                              }
-                              disabled={statusGuru !== "Tuntas"}
-                              className="w-full border rounded p-2 text-sm bg-white disabled:bg-slate-200"
-                            >
-                              {Object.keys(KONVERSI_NILAI).map((huruf) => (
-                                <option key={huruf} value={huruf}>
-                                  {huruf}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                          <div>
-                            <label className="block text-xs font-medium mb-1">
-                              Angka
+                              Nilai Angka (0–100)
                             </label>
                             <input
-                              type="text"
+                              type="number"
+                              min={0}
+                              max={100}
                               value={
-                                statusGuru === "Tuntas" ? nilaiAngkaInput : "-"
+                                statusGuru === "Tuntas" ? nilaiAngkaInput : ""
                               }
-                              readOnly
-                              disabled
-                              className="w-full border rounded p-2 text-sm bg-slate-200 text-slate-700 font-bold cursor-not-allowed"
+                              onChange={(e) =>
+                                setNilaiAngkaInput(
+                                  Math.max(
+                                    0,
+                                    Math.min(100, Number(e.target.value) || 0)
+                                  )
+                                )
+                              }
+                              disabled={statusGuru !== "Tuntas"}
+                              placeholder="0–100"
+                              className="w-full border rounded p-2 text-sm bg-white disabled:bg-slate-200 text-slate-800 font-bold"
                             />
                           </div>
+
                           <div>
                             <label className="block text-xs font-medium mb-1">
                               Catatan
@@ -846,13 +1077,13 @@ export default function DeviceGuru({
                           >
                             Batal
                           </button>
-                          <button
+                                                    <button
                             onClick={() => {
                               onSimpanValidasi(
                                 item.id,
                                 statusGuru,
-                                nilaiHurufInput,
-                                nilaiAngkaInput,
+                                "-",
+                                statusGuru === "Tuntas" ? nilaiAngkaInput : 0,
                                 catatanInput
                               );
                               setEditId(null);
@@ -861,6 +1092,7 @@ export default function DeviceGuru({
                           >
                             Simpan Hasil
                           </button>
+
                         </div>
                       </div>
                     )}
@@ -871,26 +1103,18 @@ export default function DeviceGuru({
         </div>
       )}
 
-      {tabGuru === "tuntas" && (
+                      {tabGuru === "tuntas" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
           <div className="p-4 border-b bg-slate-50 flex flex-col sm:flex-row justify-between gap-3">
-            <span className="font-semibold">Daftar Nilai Tuntas</span>
+            <span className="font-semibold">
+              Daftar Nilai Tuntas{" "}
+              {kelasPlottingTerpilih !== "Semua" && (
+                <span className="text-slate-500 font-normal">
+                  ({kelasPlottingTerpilih})
+                </span>
+              )}
+            </span>
             <div className="flex flex-wrap gap-2 text-xs">
-              <select
-                value={filterKelasTuntas}
-                onChange={(e) => {
-                  setFilterKelasTuntas(e.target.value);
-                  setFilterSiswaTuntas("Semua");
-                }}
-                className="border rounded px-2.5 py-1.5 bg-white"
-              >
-                <option value="Semua">Semua Kelas</option>
-                {daftarKelasUnik.map((kls) => (
-                  <option key={kls} value={kls}>
-                    {kls}
-                  </option>
-                ))}
-              </select>
               <select
                 value={filterSiswaTuntas}
                 onChange={(e) => setFilterSiswaTuntas(e.target.value)}
@@ -898,11 +1122,17 @@ export default function DeviceGuru({
               >
                 <option value="Semua">Semua Siswa</option>
                 {daftarSiswa
-                  .filter(
-                    (s) =>
-                      filterKelasTuntas === "Semua" ||
-                      s.kelas === filterKelasTuntas
-                  )
+                  .filter((s) => {
+                    const kelasDiampu = listPlotting.map((p) => p.nama_kelas);
+                    const cocokDiampu =
+                      guruAktif.is_admin || guruAktif.is_super_admin
+                        ? true
+                        : kelasDiampu.includes(s.kelas);
+                    const cocokHeader =
+                      kelasPlottingTerpilih === "Semua" ||
+                      s.kelas === kelasPlottingTerpilih;
+                    return cocokDiampu && cocokHeader;
+                  })
                   .map((s) => (
                     <option key={s.id} value={s.nama}>
                       {s.nama}
@@ -924,14 +1154,9 @@ export default function DeviceGuru({
                   <th className="p-3">Catatan</th>
                 </tr>
               </thead>
-                         <tbody className="divide-y">
-             {asistensiTerfilterMapel
-               .filter((d) => d.status === "Tuntas")
-                  .filter(
-                    (d) =>
-                      filterKelasTuntas === "Semua" ||
-                      d.kelas === filterKelasTuntas
-                  )
+              <tbody className="divide-y">
+                {asistensiTerfilterMapel
+                  .filter((d) => d.status === "Tuntas")
                   .filter(
                     (d) =>
                       filterSiswaTuntas === "Semua" ||
@@ -949,13 +1174,13 @@ export default function DeviceGuru({
                       </td>
                       <td className="p-3 text-slate-600">{item.catatanGuru}</td>
                     </tr>
-                  
                   ))}
               </tbody>
             </table>
           </div>
         </div>
       )}
+
 
             {tabGuru === "histori_responsi" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -1003,10 +1228,94 @@ export default function DeviceGuru({
             </button>
           </div>
 
+                    {/* TOOLBAR AKSI & FILTER HISTORI RESPONSI */}
+          <div className="p-4 border-b bg-white space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedLogIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleHapusLogTerpilih}
+                  disabled={isDeletingLog}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 shadow-sm"
+                >
+                  <span>🗑️ Hapus Terpilih ({selectedLogIds.length})</span>
+                </button>
+              )}
+              {semuaLogHistori.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleResetSemuaLog}
+                  disabled={isDeletingLog}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition"
+                >
+                  ⚠️ Reset Semua Log ({semuaLogHistori.length})
+                </button>
+              )}
+            </div>
+
+            {/* BAR PENCARIAN & FILTER */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <input
+                type="text"
+                placeholder="🔍 Cari nama siswa atau catatan..."
+                value={filterLogSearch}
+                onChange={(e) => {
+                  setFilterLogSearch(e.target.value);
+                  setPageLogHistori(1);
+                }}
+                className="px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <select
+                value={filterLogTugas}
+                onChange={(e) => {
+                  setFilterLogTugas(e.target.value);
+                  setPageLogHistori(1);
+                }}
+                className="px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="SEMUA">Semua Tugas & Materi</option>
+                {opsiFilterTugasLog.map((t, idx) => (
+                  <option key={idx} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterLogStatus}
+                onChange={(e) => {
+                  setFilterLogStatus(e.target.value);
+                  setPageLogHistori(1);
+                }}
+                className="px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              >
+                <option value="SEMUA">Semua Keputusan</option>
+                <option value="Tuntas">Tuntas</option>
+                <option value="Belum Tuntas">Belum Tuntas</option>
+              </select>
+            </div>
+          </div>
+
+          {/* TABEL HISTORI RESPONSI */}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-slate-50 border-b text-slate-600">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead className="bg-slate-50 text-slate-600 text-xs uppercase border-b">
                 <tr>
+                  <th className="p-3 w-10 text-center">
+                    <button
+                      type="button"
+                      onClick={togglePilihSemuaHalaman}
+                      title="Pilih semua di halaman ini"
+                      className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${
+                        semuaDiHalamanTercentang
+                          ? "bg-emerald-600 border-emerald-600 text-white"
+                          : "bg-white border-slate-300 hover:border-emerald-500"
+                      }`}
+                    >
+                      {semuaDiHalamanTercentang && (
+                        <span className="text-xs font-bold leading-none">✓</span>
+                      )}
+                    </button>
+                  </th>
                   <th className="p-3">Waktu Respon</th>
                   <th className="p-3">Guru Pemeriksa</th>
                   <th className="p-3">Siswa & Kelas</th>
@@ -1017,88 +1326,144 @@ export default function DeviceGuru({
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {asistensiTerfilterMapel.filter(
-                  (d) => d.responGuru === "Sudah Direspon"
-                ).length === 0 ? (
+                {logHistoriTampil.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-slate-400">
-                      Belum ada histori responsi yang tercatat.
+                    <td colSpan={8} className="p-6 text-center text-slate-400">
+                      {semuaLogHistori.length === 0
+                        ? "Belum ada histori responsi yang tercatat."
+                        : "Tidak ada log yang cocok dengan filter pencarian."}
                     </td>
                   </tr>
                 ) : (
-                                    asistensiTerfilterMapel
-                    .filter((d) => d.responGuru === "Sudah Direspon")
-                    .map((item) => {
-                      const infoPlot = listPlotting.find(
-                        (p) => p.id === item.idPlotting
-                      );
-                      const namaGuruTampil =
-                        item.pemeriksaNama && item.pemeriksaNama !== "-"
-                          ? item.pemeriksaNama
-                          : infoPlot?.data_guru?.nama_guru || "-";
+                  logHistoriTampil.map((item) => {
+                    const infoPlot = listPlotting.find(
+                      (p) => p.id === item.idPlotting
+                    );
+                    const namaGuruTampil =
+                      item.pemeriksaNama && item.pemeriksaNama !== "-"
+                        ? item.pemeriksaNama
+                        : infoPlot?.data_guru?.nama_guru || "-";
+                    const isChecked = selectedLogIds.includes(item.id);
 
-                      return (
-                        <tr key={item.id} className="hover:bg-slate-50">
-                          <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
-                            {item.waktuRespon && item.waktuRespon !== "-"
-                              ? new Date(item.waktuRespon).toLocaleString("id-ID", {
-                                  dateStyle: "medium",
-                                  timeStyle: "short",
-                                })
-                              : item.tglPeriksa}
-                          </td>
-                          <td className="p-3 font-semibold text-indigo-700">
-                            <div>{namaGuruTampil}</div>
-                            {infoPlot && (
-                              <div className="text-[11px] font-normal text-slate-500">
-                                {infoPlot.nama_mapel}
-                              </div>
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => togglePilihSatuLog(item.id)}
+                        className={`cursor-pointer transition ${
+                          isChecked ? "bg-emerald-50/70" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <td
+                          className="p-3 text-center"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => togglePilihSatuLog(item.id)}
+                            className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${
+                              isChecked
+                                ? "bg-emerald-600 border-emerald-600 text-white"
+                                : "bg-white border-slate-300 hover:border-emerald-500"
+                            }`}
+                          >
+                            {isChecked && (
+                              <span className="text-xs font-bold leading-none">
+                                ✓
+                              </span>
                             )}
-                          </td>
-                          <td className="p-3">
-                            <div className="font-medium text-slate-900">
-                              {item.namaSiswa}
+                          </button>
+                        </td>
+                        <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
+                          {item.waktuRespon && item.waktuRespon !== "-"
+                            ? new Date(item.waktuRespon).toLocaleString("id-ID", {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              })
+                            : item.tglPeriksa}
+                        </td>
+                        <td className="p-3 font-semibold text-indigo-700">
+                          <div>{namaGuruTampil}</div>
+                          {infoPlot && (
+                            <div className="text-[11px] font-normal text-slate-500">
+                              {infoPlot.nama_mapel}
                             </div>
-                            <div className="text-xs text-slate-500">
-                              {item.kelas}
-                            </div>
-                          </td>
-                          <td className="p-3">
-                            <span className="font-semibold">
-                              Tugas {item.tugasKe}:
-                            </span>{" "}
-                            {item.materi}
-                          </td>
-                          <td className="p-3">
-                            <span
-                              className={`px-2 py-1 rounded-full text-xs font-bold ${
-                                item.status === "Tuntas"
-                                  ? "bg-emerald-100 text-emerald-800"
-                                  : "bg-rose-100 text-rose-800"
-                              }`}
-                            >
-                              {item.status}
-                            </span>
-                          </td>
-                          <td className="p-3 font-bold">
-                            {item.nilaiAngka !== "-"
-                              ? `${item.nilaiAngka} (${item.nilaiHuruf})`
-                              : "-"}
-                          </td>
-                          <td className="p-3 text-slate-600">
-                            {item.catatanGuru}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
+                          )}
+                        </td>
+                        <td className="p-3">
+                          <div className="font-medium text-slate-900">
+                            {item.namaSiswa}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {item.kelas}
+                          </div>
+                        </td>
+                        <td className="p-3">
+                          <span className="font-semibold">
+                            Tugas {item.tugasKe}:
+                          </span>{" "}
+                          {item.materi}
+                        </td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-1 rounded-full text-xs font-bold ${
+                              item.status === "Tuntas"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="p-3 font-bold">
+                          {item.nilaiAngka !== "-"
+                            ? `${item.nilaiAngka} (${item.nilaiHuruf})`
+                            : "-"}
+                        </td>
+                        <td className="p-3 text-slate-600">
+                          {item.catatanGuru}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
+
+                    {/* NAVIGASI PAGINASI (10 LOG PER HALAMAN) */}
+          {logHistoriTerfilter.length > 0 && (
+            <div className="p-4 border-t bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+              <div>
+                Menampilkan{" "}
+                <span className="font-semibold text-slate-800">
+                  {indexAwalLog + 1}–
+                  {Math.min(indexAwalLog + LOG_PER_PAGE, logHistoriTerfilter.length)}
+                </span>{" "}
+                dari{" "}
+                <span className="font-semibold text-slate-800">
+                  {logHistoriTerfilter.length}
+                </span>{" "}
+                log responsi
+              </div>
+              <div className="flex items-center gap-1.5">
+                                <button
+                  type="button"
+                  disabled={halamanLogAktif === totalHalamanLog}
+                  onClick={() =>
+                    setPageLogHistori((p) => Math.min(totalHalamanLog, p + 1))
+                  }
+                  className="px-3 py-1.5 rounded-lg border bg-white hover:bg-slate-50 disabled:opacity-40 font-medium"
+                >
+                  Berikutnya &rarr;
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {tabGuru === "siswa" && (
+
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="bg-white p-5 rounded-xl shadow-sm space-y-4">
             <h3 className="font-semibold border-b pb-2">
@@ -1161,9 +1526,36 @@ export default function DeviceGuru({
           </div>
 
                     {(() => {
-            const siswaDbTerfilter = daftarSiswa.filter(
-              (s) => filterKelasDb === "Semua" || s.kelas === filterKelasDb
+            const isAdminSekolah = Boolean(
+              guruAktif.is_admin || guruAktif.is_super_admin
             );
+
+            // Daftar kelas yang diampu guru ini dari plotting_mengajar
+            const kelasDiampuGuru = Array.from(
+              new Set(listPlotting.map((p) => p.nama_kelas).filter(Boolean))
+            ).sort();
+
+            // Admin melihat semua kelas di sekolah; guru biasa hanya melihat kelas yang diampunya
+            const daftarKelasUntukFilter = isAdminSekolah
+              ? daftarKelasUnik
+              : kelasDiampuGuru;
+
+            // Saring daftar siswa dasar sesuai hak akses
+            const siswaSesuaiHakAkses = isAdminSekolah
+              ? daftarSiswa
+              : daftarSiswa.filter((s) => kelasDiampuGuru.includes(s.kelas));
+
+            // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
+            const filterKelasAktif =
+              filterKelasDb === "Semua" ||
+              daftarKelasUntukFilter.includes(filterKelasDb)
+                ? filterKelasDb
+                : "Semua";
+
+            const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
+              (s) => filterKelasAktif === "Semua" || s.kelas === filterKelasAktif
+            );
+
             const totalHalaman = Math.max(
               1,
               Math.ceil(siswaDbTerfilter.length / JUMLAH_PER_HALAMAN)
@@ -1195,29 +1587,33 @@ export default function DeviceGuru({
                   </div>
                   <div className="flex items-center gap-2">
                     <select
-                      value={filterKelasDb}
+                      value={filterKelasAktif}
                       onChange={(e) => {
                         setFilterKelasDb(e.target.value);
                         setHalamanSiswa(1);
                       }}
                       className="border rounded px-2.5 py-1 text-xs bg-white"
                     >
-                      <option value="Semua">Semua Kelas</option>
-                      {daftarKelasUnik.map((kls) => (
+                      <option value="Semua">
+                        {isAdminSekolah
+                          ? "Semua Kelas"
+                          : "Semua Kelas Diampu"}
+                      </option>
+                      {daftarKelasUntukFilter.map((kls) => (
                         <option key={kls} value={kls}>
                           {kls}
                         </option>
                       ))}
                     </select>
-                    {daftarSiswa.length > 0 && (
+                    {isAdminSekolah && siswaSesuaiHakAkses.length > 0 && (
                       <button
                         type="button"
                         onClick={handleHapusSemuaSiswa}
                         className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs font-semibold transition"
                       >
-                        {filterKelasDb === "Semua"
+                        {filterKelasAktif === "Semua"
                           ? "Hapus Semua Siswa"
-                          : `Hapus Kelas ${filterKelasDb}`}
+                          : `Hapus Kelas ${filterKelasAktif}`}
                       </button>
                     )}
                   </div>
@@ -1231,17 +1627,21 @@ export default function DeviceGuru({
                         <th className="p-3">NISN</th>
                         <th className="p-3">Nama Siswa</th>
                         <th className="p-3">Kelas</th>
-                        <th className="p-3 text-right">Aksi</th>
+                        {isAdminSekolah && (
+                          <th className="p-3 text-right">Aksi</th>
+                        )}
                       </tr>
                     </thead>
                     <tbody className="divide-y">
                       {siswaTampil.length === 0 ? (
                         <tr>
                           <td
-                            colSpan={5}
+                            colSpan={isAdminSekolah ? 5 : 4}
                             className="p-6 text-center text-slate-400"
                           >
-                            Belum ada data siswa.
+                            {!isAdminSekolah && kelasDiampuGuru.length === 0
+                              ? "Anda belum mem-plotting kelas di tab Pengaturan Akademik."
+                              : "Belum ada data siswa pada kelas yang Anda ampu."}
                           </td>
                         </tr>
                       ) : (
@@ -1251,15 +1651,17 @@ export default function DeviceGuru({
                             <td className="p-3 text-slate-500">{s.nisn}</td>
                             <td className="p-3 font-medium">{s.nama}</td>
                             <td className="p-3">{s.kelas}</td>
-                            <td className="p-3 text-right">
-                              <button
-                                type="button"
-                                onClick={() => handleHapusSiswa(s)}
-                                className="text-xs text-rose-600 hover:underline font-medium"
-                              >
-                                Hapus
-                              </button>
-                            </td>
+                            {isAdminSekolah && (
+                              <td className="p-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => handleHapusSiswa(s)}
+                                  className="text-xs text-rose-600 hover:underline font-medium"
+                                >
+                                  Hapus
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         ))
                       )}
@@ -1280,7 +1682,7 @@ export default function DeviceGuru({
                         onClick={() => setHalamanSiswa(halamanAktif - 1)}
                         className="px-3 py-1 rounded border bg-white hover:bg-slate-100 disabled:opacity-40 font-medium"
                       >
-                        ← Sebelumnya (1–40)
+                        ← Sebelumnya
                       </button>
                       <button
                         type="button"
@@ -1288,7 +1690,7 @@ export default function DeviceGuru({
                         onClick={() => setHalamanSiswa(halamanAktif + 1)}
                         className="px-3 py-1 rounded border bg-white hover:bg-slate-100 disabled:opacity-40 font-medium"
                       >
-                        Berikutnya (41–{siswaDbTerfilter.length}) →
+                        Berikutnya →
                       </button>
                     </div>
                   </div>
@@ -1296,7 +1698,6 @@ export default function DeviceGuru({
               </div>
             );
           })()}
-
         </div>
       )}
 
@@ -1312,11 +1713,13 @@ export default function DeviceGuru({
                 <input
                   type="number"
                   min={1}
+                  placeholder="Contoh: 1"
                   value={nomorTugasBaru}
-                  onChange={(e) => setNomorTugasBaru(Number(e.target.value))}
+                  onChange={(e) => setNomorTugasBaru(e.target.value)}
                   className="w-full border rounded-lg p-2 text-sm"
                   required
                 />
+
               </div>
               <div>
                 <label className="block text-xs text-slate-600 mb-1">
@@ -1361,7 +1764,21 @@ export default function DeviceGuru({
                       </td>
                     </tr>
                   ) : (
-                    tugasTerfilterMapel.map((t, index) => {
+                                        [...tugasTerfilterMapel]
+                      .sort((a, b) => {
+                        const plotA = listPlotting.find((p) => p.id === a.idPlotting);
+                        const plotB = listPlotting.find((p) => p.id === b.idPlotting);
+                        const kelasCompare = (plotA?.nama_kelas || "").localeCompare(
+                          plotB?.nama_kelas || ""
+                        );
+                        if (kelasCompare !== 0) return kelasCompare;
+                        const mapelCompare = (plotA?.nama_mapel || "").localeCompare(
+                          plotB?.nama_mapel || ""
+                        );
+                        if (mapelCompare !== 0) return mapelCompare;
+                        return a.nomorTugas - b.nomorTugas;
+                      })
+                      .map((t, index) => {
                       const infoPlot = listPlotting.find(
                         (p) => p.id === t.idPlotting
                       );
@@ -1429,6 +1846,7 @@ export default function DeviceGuru({
                         </tr>
                       );
                     })
+
                   )}
                 </tbody>
               </table>

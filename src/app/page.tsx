@@ -126,6 +126,9 @@ export default function HalamanUtama() {
       .from("log_asistensi")
       .insert([
         {
+          file_tugas_url: pengajuanBaru.fileTugasUrl || null,
+          link_tugas_eksternal: pengajuanBaru.linkTugasEksternal || null,
+          nama_file_asli: pengajuanBaru.namaFileAsli || null,
           siswa_id: pengajuanBaru.siswaId,
           nama_siswa: pengajuanBaru.namaSiswa,
           kelas: pengajuanBaru.kelas,
@@ -149,7 +152,7 @@ export default function HalamanUtama() {
       return;
     }
 
-    if (data) {
+       if (data) {
       await ambilData(false);
     }
   };
@@ -161,20 +164,11 @@ export default function HalamanUtama() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 p-4 md:p-8 text-slate-800">
-      <div className="max-w-6xl mx-auto">
-        <div className="bg-white p-4 sm:p-5 rounded-xl shadow-sm mb-4 sm:mb-6 text-center sm:text-left">
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-            KARTU KONTROL SISWA
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Sistem Kontrol Asistensi Tugas & Kehadiran
-          </p>
-        </div>
-
+    <main className="min-h-screen bg-slate-100 p-4 sm:p-6">
+      <div className="max-w-5xl mx-auto">
         {loading ? (
-          <div className="bg-white p-8 rounded-xl shadow-sm text-center text-sm text-slate-500">
-            Memuat data dari server...
+          <div className="bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center text-sm text-slate-500">
+            Memuat data aplikasi SiMonAS...
           </div>
         ) : (
           <DeviceSiswa
@@ -186,6 +180,6 @@ export default function HalamanUtama() {
           />
         )}
       </div>
-    </div>
+    </main>
   );
 }

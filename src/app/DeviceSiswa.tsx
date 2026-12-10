@@ -30,7 +30,10 @@ export default function DeviceSiswa({
   const [siswaAktifId, setSiswaAktifId] = useState<number | null>(null);
   const [errorLogin, setErrorLogin] = useState("");
   const [tugasDipilih, setTugasDipilih] = useState<number | "">("");
-
+  const [modeKumpulTugas, setModeKumpulTugas] = useState<"file" | "link">("file");
+  const [fileTugasDipilih, setFileTugasDipilih] = useState<File | null>(null);
+  const [linkTugasInput, setLinkTugasInput] = useState("");
+  const [sedangMengunggah, setSedangMengunggah] = useState(false);
   const [tpAktif, setTpAktif] = useState<TahunPelajaran | null>(null);
   const [kelasAktifSiswa, setKelasAktifSiswa] = useState<string>("");
   const [mapelKelasSiswa, setMapelKelasSiswa] = useState<PlottingMengajar[]>([]);
@@ -38,6 +41,83 @@ export default function DeviceSiswa({
     useState<PlottingMengajar | null>(null);
 
   const siswaAktif = daftarSiswa.find((s) => s.id === siswaAktifId) || null;
+    const [tanggalPertemuan, setTanggalPertemuan] = useState<
+    Record<number, string>
+  >({});
+  const [bobot, setBobot] = useState({
+    kehadiran: 10,
+    tugas: 20,
+    uts: 30,
+    uas: 40,
+  });
+  const [kktp, setKktp] = useState({
+    batasMinimal: 75,
+    labelKetercapaian: "Tuntas",
+  });
+  const [nilaiUjian, setNilaiUjian] = useState<
+    Record<number, { uts?: string; uas?: string }>
+  >({});
+
+  useEffect(() => {
+    if (!plottingTerpilih?.id) return;
+    let aktif = true;
+
+    const idPlot = plottingTerpilih.id;
+    const kunciPlotting = `tgl_pertemuan_${idPlot}`;
+    const kunciBobot = `bobot_nilai_${idPlot}`;
+    const kunciKktp = `kktp_nilai_${idPlot}`;
+    const kunciUjian = `nilai_ujian_${idPlot}`;
+
+    const muatPengaturanNilai = async () => {
+      try {
+        const lokalTgl = localStorage.getItem(kunciPlotting);
+        setTanggalPertemuan(lokalTgl ? JSON.parse(lokalTgl) : {});
+
+        const lokalBobot = localStorage.getItem(kunciBobot);
+        setBobot(
+          lokalBobot
+            ? JSON.parse(lokalBobot)
+            : { kehadiran: 10, tugas: 20, uts: 30, uas: 40 }
+        );
+
+        const lokalKktp = localStorage.getItem(kunciKktp);
+        setKktp(
+          lokalKktp
+            ? JSON.parse(lokalKktp)
+            : { batasMinimal: 75, labelKetercapaian: "Tuntas" }
+        );
+
+        const lokalUjian = localStorage.getItem(kunciUjian);
+        setNilaiUjian(lokalUjian ? JSON.parse(lokalUjian) : {});
+
+        const { data } = await supabase
+          .from("pengaturan_aplikasi")
+          .select("kunci, nilai")
+          .in("kunci", [kunciPlotting, kunciBobot, kunciKktp, kunciUjian]);
+
+        if (data && aktif) {
+          data.forEach((row) => {
+            if (!row.nilai) return;
+            localStorage.setItem(row.kunci, row.nilai);
+            if (row.kunci === kunciPlotting) {
+              setTanggalPertemuan(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciBobot) {
+              setBobot(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciKktp) {
+              setKktp(JSON.parse(row.nilai));
+            } else if (row.kunci === kunciUjian) {
+              setNilaiUjian(JSON.parse(row.nilai));
+            }
+          });
+        }
+      } catch {}
+    };
+
+    muatPengaturanNilai();
+    return () => {
+      aktif = false;
+    };
+  }, [plottingTerpilih?.id]);
 
     useEffect(() => {
     const muatAkademikSiswa = async () => {
@@ -147,7 +227,7 @@ export default function DeviceSiswa({
               <input
                 type="text"
                 inputMode="numeric"
-                placeholder="Contoh: 0081234567"
+                placeholder="Masukkan 10 digit NISN Anda"
                 value={nisnInput}
                 onChange={(e) => {
                   setNisnInput(e.target.value);
@@ -162,12 +242,17 @@ export default function DeviceSiswa({
                 {errorLogin}
               </div>
             )}
-            <button
+                       <button
               type="submit"
               className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold py-3 rounded-xl text-sm sm:text-base shadow-sm transition"
             >
-              Masuk ke Kartu Kontrol
+              Login
             </button>
+
+            <p className="text-center text-xs text-slate-400 mt-4">
+              Created by: Albitya Technology
+            </p>
+
           </form>
         </div>
       </div>
@@ -189,18 +274,63 @@ export default function DeviceSiswa({
   const jmlIzin = absenSiswa.filter((k) => k.status === "Izin").length;
   const jmlAlpa = absenSiswa.filter((k) => k.status === "Alpa").length;
 
-  const tugasSesuaiMapelSiswa = daftarTugas.filter((t) =>
-    plottingTerpilih ? t.idPlotting === plottingTerpilih.id : true
+    const tugasSesuaiMapelSiswa = daftarTugas.filter((t) =>
+    plottingTerpilih ? t.idPlotting === plottingTerpilih.id : false
   );
 
-  const tugasTuntas = riwayatSiswaAktif.filter((d) => d.status === "Tuntas");
-  const nilaiAkhirAngka =
-    tugasTuntas.length > 0
-      ? Math.round(
-          tugasTuntas.reduce((acc, c) => acc + Number(c.nilaiAngka || 0), 0) /
-            tugasTuntas.length
+    const tugasTuntas = riwayatSiswaAktif.filter((d) => d.status === "Tuntas");
+  const totalTugasMapelIni = tugasSesuaiMapelSiswa.length;
+
+  const totalNilaiTugas = tugasTuntas.reduce(
+    (acc, cur) => acc + Number(cur.nilaiAngka || 0),
+    0
+  );
+  const nilaiTugas =
+    totalTugasMapelIni > 0
+      ? Math.round((totalNilaiTugas / totalTugasMapelIni) * 10) / 10
+      : 0;
+
+  const jumlahTanggalTerisi = Object.values(tanggalPertemuan).filter(
+    (tgl) => typeof tgl === "string" && tgl.trim() !== ""
+  ).length;
+
+  const pertemuanUnikAbsen = new Set(
+    dataKehadiran
+      .filter(
+        (k) =>
+          (plottingTerpilih ? k.idPlotting === plottingTerpilih.id : false) &&
+          k.tanggal.startsWith("P-")
+      )
+      .map((k) => k.tanggal)
+  ).size;
+
+  const totalPertemuanAktif =
+    jumlahTanggalTerisi > 0 ? jumlahTanggalTerisi : pertemuanUnikAbsen;
+
+  const nilaiKehadiran =
+    totalPertemuanAktif > 0
+      ? Math.min(
+          100,
+          Math.round((jmlHadir / totalPertemuanAktif) * 100 * 10) / 10
         )
-      : "-";
+      : 0;
+
+  const utsStr = nilaiUjian[siswaAktif.id]?.uts ?? "";
+  const uasStr = nilaiUjian[siswaAktif.id]?.uas ?? "";
+  const nilaiUts = utsStr !== "" ? Number(utsStr) || 0 : 0;
+  const nilaiUas = uasStr !== "" ? Number(uasStr) || 0 : 0;
+
+  const skorAkhirMentah =
+    (nilaiKehadiran * Number(bobot.kehadiran)) / 100 +
+    (nilaiTugas * Number(bobot.tugas)) / 100 +
+    (nilaiUts * Number(bobot.uts)) / 100 +
+    (nilaiUas * Number(bobot.uas)) / 100;
+
+  const nilaiAkhirAngka = Math.round(skorAkhirMentah * 100) / 100;
+  const isTercapai = nilaiAkhirAngka >= Number(kktp.batasMinimal || 0);
+  const statusKktp = isTercapai
+    ? kktp.labelKetercapaian
+    : `Belum ${kktp.labelKetercapaian}`;
 
   const nomorTuntasSiswa = tugasTuntas.map((d) => d.tugasKe);
   const pilihanTugasTersedia = tugasSesuaiMapelSiswa.filter(
@@ -222,31 +352,105 @@ export default function DeviceSiswa({
 
   const sesiLiveAktif = mapelKelasSiswa.find((m) => m.is_sesi_aktif);
 
-  const handleSubmit = (e: React.FormEvent) => {
+      const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!nomorTerpilihFinal || !siswaAktif || sedangMenungguRespon) return;
-    onAjukan({
-      id: Date.now(),
-      siswaId: siswaAktif.id,
-      namaSiswa: siswaAktif.nama,
-      kelas: kelasAktifSiswa || siswaAktif.kelas,
-      tugasKe: Number(nomorTerpilihFinal),
-      materi: materiOtomatis,
-      tglPengajuan: new Date().toISOString().split("T")[0],
-      tglPeriksa: "-",
-      responGuru: "Menunggu Respon",
-      status: "-",
-      nilaiHuruf: "-",
-      nilaiAngka: "-",
-      catatanGuru: "-",
-      idPlotting: plottingTerpilih?.id || null,
-    });
-    alert("Pengajuan asistensi berhasil dikirim!");
+    if (!nomorTerpilihFinal || !siswaAktif || sedangMenungguRespon || sedangMengunggah) return;
+
+    setSedangMengunggah(true);
+    let uploadedFileUrl: string | null = null;
+    let namaFileAsli: string | null = null;
+
+    try {
+      if (modeKumpulTugas === "file" && fileTugasDipilih) {
+        if (fileTugasDipilih.size > 10 * 1024 * 1024) {
+          alert("Ukuran file maksimal 10 MB.");
+          setSedangMengunggah(false);
+          return;
+        }
+
+        const ekstensi = fileTugasDipilih.name.split(".").pop() || "bin";
+        const namaUnik = `${siswaAktif.id}_tugas${nomorTerpilihFinal}_${Date.now()}.${ekstensi}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("tugas_siswa")
+          .upload(namaUnik, fileTugasDipilih, { upsert: true });
+
+        if (uploadError) {
+          throw new Error("Gagal mengunggah file: " + uploadError.message);
+        }
+
+        const { data: urlData } = supabase.storage
+          .from("tugas_siswa")
+          .getPublicUrl(namaUnik);
+
+        uploadedFileUrl = urlData.publicUrl;
+        namaFileAsli = fileTugasDipilih.name;
+      }
+
+      const linkBersih =
+        modeKumpulTugas === "link" && linkTugasInput.trim() !== ""
+          ? linkTugasInput.trim()
+          : null;
+
+      onAjukan({
+        id: Date.now(),
+        siswaId: siswaAktif.id,
+        namaSiswa: siswaAktif.nama,
+        kelas: kelasAktifSiswa || siswaAktif.kelas,
+        tugasKe: Number(nomorTerpilihFinal),
+        materi: materiOtomatis,
+        tglPengajuan: new Date().toISOString().split("T")[0],
+        tglPeriksa: "-",
+        responGuru: "Menunggu Respon",
+        status: "-",
+        nilaiHuruf: "-",
+        nilaiAngka: "-",
+        catatanGuru: "-",
+        idPlotting: plottingTerpilih?.id || null,
+        fileTugasUrl: uploadedFileUrl,
+        linkTugasEksternal: linkBersih,
+        namaFileAsli: namaFileAsli,
+      });
+
+      setFileTugasDipilih(null);
+      setLinkTugasInput("");
+      alert("Pengajuan asistensi & lampiran tugas berhasil dikirim!");
+    } catch (err) {
+      alert((err as Error).message);
+    } finally {
+      setSedangMengunggah(false);
+    }
   };
 
-  return (
+    return (
     <div className="space-y-4 sm:space-y-6">
+      {/* HEADER APLIKASI SISWA */}
+      <header className="bg-white p-4 sm:px-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <img
+            src="/simonas-logo-192.png"
+            alt="Logo SiMonAS"
+            className="w-10 h-10 rounded-xl object-contain shrink-0"
+          />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-800 tracking-tight leading-tight">
+              SiMonAS{" "}
+              <span className="font-normal text-slate-400 mx-1">-</span>{" "}
+              <span className="font-medium text-slate-600 text-base sm:text-lg">
+                Sistem Monitoring dan Asesmen Siswa
+              </span>
+            </h1>
+          </div>
+        </div>
+
+        <div className="text-xs font-semibold text-slate-600 px-1 py-1 w-fit">
+          Created by: Albitya Technology
+        </div>
+
+      </header>
+
       <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl space-y-3">
+
         <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
           <div className="text-sm text-blue-900">
             <div className="font-bold text-base">{siswaAktif.nama}</div>
@@ -351,16 +555,49 @@ export default function DeviceSiswa({
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-emerald-500 flex flex-col justify-center">
-          <p className="text-xs text-slate-500 font-semibold uppercase">
-            Nilai Akhir (Sementara)
-          </p>
+                        <div
+          className={`bg-white p-4 rounded-xl shadow-sm border-l-4 flex flex-col justify-center ${
+            isTercapai ? "border-emerald-500" : "border-rose-500"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-slate-500 font-semibold uppercase">
+              Nilai Akhir (Sementara)
+            </p>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                isTercapai
+                  ? "bg-emerald-100 text-emerald-800"
+                  : "bg-rose-100 text-rose-800"
+              }`}
+            >
+              {statusKktp}
+            </span>
+          </div>
           <div className="flex items-baseline gap-2 mt-1.5">
-            <span className="text-2xl font-bold text-emerald-700">
+            <span
+              className={`text-2xl font-bold ${
+                isTercapai ? "text-emerald-700" : "text-rose-700"
+              }`}
+            >
               {nilaiAkhirAngka}
             </span>
             <span className="text-xs text-slate-600">
-              ({tugasTuntas.length} dari {daftarTugas.length} Tugas Tuntas)
+              ({tugasTuntas.length} dari {totalTugasMapelIni} Tugas Tuntas)
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+            <span>
+              Kehadiran: <strong className="text-slate-700">{nilaiKehadiran}</strong>
+            </span>
+            <span>
+              Tugas: <strong className="text-slate-700">{nilaiTugas}</strong>
+            </span>
+            <span>
+              UTS: <strong className="text-slate-700">{utsStr !== "" ? nilaiUts : "-"}</strong>
+            </span>
+            <span>
+              UAS: <strong className="text-slate-700">{uasStr !== "" ? nilaiUas : "-"}</strong>
             </span>
           </div>
         </div>
@@ -410,6 +647,72 @@ export default function DeviceSiswa({
                 />
               </div>
             </div>
+            {/* LAMPIRAN TUGAS SISWA (FILE ATAU LINK GDRIVE/YOUTUBE) */}
+{/* LAMPIRAN TUGAS SISWA (FILE ATAU LINK GDRIVE/YOUTUBE) */}
+{!sedangMenungguRespon && (
+  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <label className="text-xs font-semibold text-slate-700">
+        Lampiran Hasil Tugas (Opsional)
+      </label>
+      <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs">
+        <button
+          type="button"
+          onClick={() => setModeKumpulTugas("file")}
+          className={`px-3 py-1.5 rounded-md font-medium transition ${
+            modeKumpulTugas === "file"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          📎 Upload File
+        </button>
+        <button
+          type="button"
+          onClick={() => setModeKumpulTugas("link")}
+          className={`px-3 py-1.5 rounded-md font-medium transition ${
+            modeKumpulTugas === "link"
+              ? "bg-blue-600 text-white shadow-sm"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          🔗 Link Drive / YouTube
+        </button>
+      </div>
+    </div>
+
+    {modeKumpulTugas === "file" ? (
+      <div key="wrapper-file">
+        <input
+          key="input-file-tugas"
+          type="file"
+          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
+          onChange={(e) => setFileTugasDipilih(e.target.files?.[0] || null)}
+          className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+        />
+        <p className="text-[11px] text-slate-500 mt-1">
+          Format: Foto, PDF, Word, Excel, PPT, atau ZIP (Maks. 10 MB).
+        </p>
+      </div>
+    ) : (
+      <div key="wrapper-link">
+        <input
+          key="input-link-tugas"
+          type="url"
+          placeholder="https://google.com... atau https://youtu.be..."
+          value={linkTugasInput ?? ""}
+          onChange={(e) => setLinkTugasInput(e.target.value)}
+          className="w-full border border-slate-300 rounded-lg p-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <p className="text-[11px] text-slate-500 mt-1">
+          Pastikan akses link Google Drive sudah diatur ke &ldquo;Siapa saja yang memiliki link&rdquo;.
+        </p>
+      </div>
+    )}
+  </div>
+)}
+
+
             {sedangMenungguRespon ? (
               <div className="bg-amber-50 border border-amber-300 text-amber-800 px-4 py-3 rounded-lg text-sm font-medium text-center sm:text-left">
                 ⏳ Pengajuan belum ada respon dari Guru
@@ -454,7 +757,7 @@ export default function DeviceSiswa({
                         Tuntas
                       </span>
                       <div className="text-sm font-bold text-emerald-700 mt-1">
-                        Nilai: {item.nilaiAngka} ({item.nilaiHuruf})
+                        Nilai: {item.nilaiAngka}
                       </div>
                     </div>
                   )}
@@ -530,10 +833,8 @@ export default function DeviceSiswa({
                         {item.status}
                       </span>
                     </td>
-                    <td className="p-3 font-semibold">
-                      {item.nilaiAngka !== "-"
-                        ? `${item.nilaiAngka} (${item.nilaiHuruf})`
-                        : "-"}
+                                        <td className="p-3 font-semibold">
+                      {item.nilaiAngka !== "-" ? item.nilaiAngka : "-"}
                     </td>
                     <td className="p-3 text-slate-600">{item.catatanGuru}</td>
                   </tr>

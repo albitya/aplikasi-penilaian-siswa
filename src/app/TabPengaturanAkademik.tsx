@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useEffect } from 'react';
 import { supabase } from './supabase';
-import { TahunPelajaran, PlottingMengajar, DataGuru } from './types';
+import { TahunPelajaran, PlottingMengajar, DataGuru, DataSekolah } from './types';
 
 interface Props {
   guruAktif: DataGuru;
@@ -25,20 +25,35 @@ export default function TabPengaturanAkademik({
   const [kelasManual, setKelasManual] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // State Ubah PIN & Kelola Guru (Admin)
+  // State Ubah PIN & Kelola Guru (Admin Sekolah)
   const [pinBaru, setPinBaru] = useState('');
   const [konfirmasiPinBaru, setKonfirmasiPinBaru] = useState('');
   const [listGuru, setListGuru] = useState<DataGuru[]>([]);
   const [kodeGuruBaru, setKodeGuruBaru] = useState('');
   const [namaGuruBaru, setNamaGuruBaru] = useState('');
   const [pinGuruBaru, setPinGuruBaru] = useState('123456');
+  const [isAdminBaru, setIsAdminBaru] = useState(false);
+
+  // State Kelola Sekolah (Khusus Super Admin)
+  const [listSekolah, setListSekolah] = useState<DataSekolah[]>([]);
+  const [guruPerSekolah, setGuruPerSekolah] = useState<DataGuru[]>([]);
+  const [kodeSekolahBaru, setKodeSekolahBaru] = useState('');
+  const [namaSekolahBaru, setNamaSekolahBaru] = useState('');
+  const [kodeAdminSekolahBaru, setKodeAdminSekolahBaru] = useState('admin');
+  const [namaAdminSekolahBaru, setNamaAdminSekolahBaru] = useState('');
+  const [pinAdminSekolahBaru, setPinAdminSekolahBaru] = useState('123456');
 
   const fetchData = async (targetTpId?: string) => {
-    const { data: dataTp, error: errTp } = await supabase
+    let queryTp = supabase
       .from('tahun_pelajaran')
       .select('*')
       .order('created_at', { ascending: false });
 
+    if (guruAktif.sekolah_id) {
+      queryTp = queryTp.eq('sekolah_id', guruAktif.sekolah_id);
+    }
+
+    const { data: dataTp, error: errTp } = await queryTp;
     if (errTp) return;
 
     const daftarTp = dataTp || [];
@@ -62,30 +77,61 @@ export default function TabPengaturanAkademik({
         .order('nama_mapel', { ascending: true });
       setListPlotting(dataPlot || []);
 
-      const { data: dataRombel } = await supabase
-        .from('rombel_siswa')
-        .select('nama_kelas')
-        .eq('id_tp', aktif.id);
+      if (guruAktif.is_admin || guruAktif.is_super_admin) {
+        const { data: dataRombel } = await supabase
+          .from('rombel_siswa')
+          .select('nama_kelas')
+          .eq('id_tp', aktif.id);
 
-      const { data: dataSiswaLama } = await supabase
-        .from('siswa')
-        .select('kelas');
+        let querySiswaLama = supabase.from('siswa').select('kelas');
+        if (guruAktif.sekolah_id) {
+          querySiswaLama = querySiswaLama.eq('sekolah_id', guruAktif.sekolah_id);
+        }
+        const { data: dataSiswaLama } = await querySiswaLama;
 
-      const gabunganKelas = [
-        ...(dataRombel || []).map((r) => r.nama_kelas),
-        ...(dataSiswaLama || []).map((s) => s.kelas),
-        ...(dataPlot || []).map((p) => p.nama_kelas),
-      ].filter(Boolean);
+        const gabunganKelas = [
+          ...(dataRombel || []).map((r) => r.nama_kelas),
+          ...(dataSiswaLama || []).map((s) => s.kelas),
+          ...(dataPlot || []).map((p) => p.nama_kelas),
+        ].filter(Boolean);
 
-      setDaftarKelasTersedia(Array.from(new Set(gabunganKelas)).sort());
+        setDaftarKelasTersedia(Array.from(new Set(gabunganKelas)).sort());
+      } else {
+        const kelasMilikGuru = (dataPlot || [])
+          .map((p) => p.nama_kelas)
+          .filter(Boolean);
+
+        setDaftarKelasTersedia(Array.from(new Set(kelasMilikGuru)).sort());
+      }
     }
 
     if (guruAktif.is_admin) {
-      const { data: dataSemuaGuru } = await supabase
+      let queryGuru = supabase
         .from('data_guru')
         .select('*')
         .order('created_at', { ascending: true });
+
+      if (guruAktif.sekolah_id) {
+        queryGuru = queryGuru.eq('sekolah_id', guruAktif.sekolah_id);
+      }
+
+      const { data: dataSemuaGuru } = await queryGuru;
       if (dataSemuaGuru) setListGuru(dataSemuaGuru);
+    }
+
+    if (guruAktif.is_super_admin) {
+      const [resSekolah, resAllGuru] = await Promise.all([
+        supabase
+          .from('data_sekolah')
+          .select('*')
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('data_guru')
+          .select('*')
+          .order('created_at', { ascending: true }),
+      ]);
+      if (resSekolah.data) setListSekolah(resSekolah.data);
+      if (resAllGuru.data) setGuruPerSekolah(resAllGuru.data);
     }
   };
 
@@ -93,14 +139,20 @@ export default function TabPengaturanAkademik({
     fetchData(tpAktif?.id);
   }, [tpAktif, guruAktif.id]);
 
-    const handleTambahTp = async (e: React.FormEvent) => {
+  const handleTambahTp = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!namaTpBaru.trim()) return;
     setLoading(true);
     const jadikanAktifOtomatis = listTp.length === 0;
     const { data, error } = await supabase
       .from('tahun_pelajaran')
-      .insert([{ nama_tp: namaTpBaru.trim(), is_active: jadikanAktifOtomatis }])
+      .insert([
+        {
+          nama_tp: namaTpBaru.trim(),
+          is_active: jadikanAktifOtomatis,
+          sekolah_id: guruAktif.sekolah_id || null,
+        },
+      ])
       .select()
       .single();
 
@@ -117,7 +169,15 @@ export default function TabPengaturanAkademik({
 
   const handleSetAktifTp = async (idTp: string) => {
     setLoading(true);
-    await supabase.from('tahun_pelajaran').update({ is_active: false }).neq('id', idTp);
+    let qReset = supabase
+      .from('tahun_pelajaran')
+      .update({ is_active: false })
+      .neq('id', idTp);
+    if (guruAktif.sekolah_id) {
+      qReset = qReset.eq('sekolah_id', guruAktif.sekolah_id);
+    }
+    await qReset;
+
     await supabase.from('tahun_pelajaran').update({ is_active: true }).eq('id', idTp);
     await fetchData(idTp);
     onUpdateAkademik();
@@ -178,7 +238,7 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
-  const handleToggleSesiLive = async (item: PlottingMengajar) => {
+    const handleToggleSesiLive = async (item: PlottingMengajar) => {
     if (!tpLokal) return;
     setLoading(true);
     await supabase
@@ -254,20 +314,48 @@ export default function TabPengaturanAkademik({
     setLoading(true);
     const { error } = await supabase.from('data_guru').insert([
       {
+        sekolah_id: guruAktif.sekolah_id || null,
         kode_guru: kodeGuruBaru.trim().toLowerCase(),
         nama_guru: namaGuruBaru.trim(),
         pin: pinGuruBaru.trim(),
-        is_admin: false,
+        is_admin: isAdminBaru,
       },
     ]);
     if (error) {
-      alert('Gagal menambah akun guru (kode sudah dipakai): ' + error.message);
+      alert('Gagal menambah akun guru: ' + error.message);
     } else {
       setKodeGuruBaru('');
       setNamaGuruBaru('');
       setPinGuruBaru('123456');
+      setIsAdminBaru(false);
       await fetchData(tpLokal?.id);
       alert('Akun guru baru berhasil ditambahkan!');
+    }
+    setLoading(false);
+  };
+
+  const handleToggleAdminGuru = async (g: DataGuru) => {
+    if (g.id === guruAktif.id) {
+      alert('Anda tidak dapat mengubah status Admin akun Anda sendiri.');
+      return;
+    }
+    const statusTujuan = !g.is_admin;
+    const pesan = statusTujuan
+      ? `Jadikan "${g.nama_guru}" sebagai Admin? (Dapat memantau semua guru & mengelola akun)`
+      : `Cabut hak akses Admin dari "${g.nama_guru}" dan kembalikan menjadi Guru Mapel?`;
+
+    if (!confirm(pesan)) return;
+
+    setLoading(true);
+    const { error } = await supabase
+      .from('data_guru')
+      .update({ is_admin: statusTujuan })
+      .eq('id', g.id);
+
+    if (error) {
+      alert('Gagal mengubah peran guru: ' + error.message);
+    } else {
+      await fetchData(tpLokal?.id);
     }
     setLoading(false);
   };
@@ -277,6 +365,122 @@ export default function TabPengaturanAkademik({
     if (!confirm(`Hapus akun guru "${g.nama_guru}" (${g.kode_guru})?`)) return;
     await supabase.from('data_guru').delete().eq('id', g.id);
     await fetchData(tpLokal?.id);
+  };
+
+  const handleTambahSekolahBaru = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const kodeSek = kodeSekolahBaru.trim().toLowerCase().replace(/\s+/g, '');
+    const namaSek = namaSekolahBaru.trim();
+    const kodeAdm = kodeAdminSekolahBaru.trim().toLowerCase();
+    const namaAdm = namaAdminSekolahBaru.trim();
+    const pinAdm = pinAdminSekolahBaru.trim();
+
+    if (!kodeSek || !namaSek || !kodeAdm || !namaAdm || !pinAdm) return;
+
+    setLoading(true);
+    const { data: sekData, error: errSek } = await supabase
+      .from('data_sekolah')
+      .insert([{ kode_sekolah: kodeSek, nama_sekolah: namaSek, is_active: true }])
+      .select()
+      .single();
+
+    if (errSek || !sekData) {
+      alert('Gagal membuat sekolah (kode sekolah sudah dipakai): ' + errSek?.message);
+      setLoading(false);
+      return;
+    }
+
+    const { error: errAdm } = await supabase.from('data_guru').insert([
+      {
+        sekolah_id: sekData.id,
+        kode_guru: kodeAdm,
+        nama_guru: namaAdm,
+        pin: pinAdm,
+        is_admin: true,
+        is_super_admin: false,
+      },
+    ]);
+
+    if (errAdm) {
+      alert('Sekolah terbuat, namun gagal membuat Admin pertama: ' + errAdm.message);
+    } else {
+      setKodeSekolahBaru('');
+      setNamaSekolahBaru('');
+      setKodeAdminSekolahBaru('admin');
+      setNamaAdminSekolahBaru('');
+      setPinAdminSekolahBaru('123456');
+      await fetchData(tpLokal?.id);
+      alert(
+        `Sekolah "${namaSek}" berhasil didaftarkan!\n\nInfo Login Admin Sekolah:\n• Kode Sekolah: ${kodeSek}\n• Kode Guru: ${kodeAdm}\n• PIN: ${pinAdm}`
+      );
+    }
+    setLoading(false);
+  };
+
+  const handleToggleStatusSekolah = async (s: DataSekolah) => {
+    if (s.id === guruAktif.sekolah_id) {
+      alert('Anda tidak dapat menonaktifkan sekolah utama Anda sendiri.');
+      return;
+    }
+    await supabase
+      .from('data_sekolah')
+      .update({ is_active: !s.is_active })
+      .eq('id', s.id);
+    await fetchData(tpLokal?.id);
+  };
+
+  const handleResetPinGuru = async (
+    targetGuru: DataGuru,
+    mode: 'admin' | 'super_admin' = 'admin'
+  ) => {
+    if (mode === 'admin') {
+      if (!guruAktif.is_admin) {
+        alert('Akses ditolak: Hanya Admin yang dapat mereset PIN.');
+        return;
+      }
+      if (guruAktif.sekolah_id && targetGuru.sekolah_id !== guruAktif.sekolah_id) {
+        alert('Akses ditolak: Anda hanya dapat mereset PIN guru di sekolah yang sama.');
+        return;
+      }
+      if (targetGuru.id === guruAktif.id) {
+        alert('Anda tidak dapat mereset PIN akun Anda sendiri dari menu ini.');
+        return;
+      }
+    } else if (mode === 'super_admin') {
+      if (!guruAktif.is_super_admin) {
+        alert('Akses ditolak: Hanya Super Admin yang dapat melakukan tindakan ini.');
+        return;
+      }
+    }
+
+    const pesanKonfirmasi =
+      mode === 'super_admin'
+        ? `Yakin ingin mereset PIN Admin "${targetGuru.nama_guru}" (${targetGuru.kode_guru}) kembali ke 123456?`
+        : `Yakin ingin mereset PIN "${targetGuru.nama_guru}" kembali ke 123456?`;
+
+    if (!confirm(pesanKonfirmasi)) return;
+
+    setLoading(true);
+
+    let query = supabase
+      .from('data_guru')
+      .update({ pin: '123456' })
+      .eq('id', targetGuru.id);
+
+    if (mode === 'admin' && guruAktif.sekolah_id) {
+      query = query.eq('sekolah_id', guruAktif.sekolah_id);
+    }
+
+    const { error } = await query;
+
+    if (error) {
+      alert('Gagal mereset PIN: ' + error.message);
+    } else {
+      await fetchData(tpLokal?.id);
+      alert(`Berhasil! PIN untuk ${targetGuru.nama_guru} telah direset kembali ke 123456.`);
+    }
+
+    setLoading(false);
   };
 
     return (
@@ -500,38 +704,52 @@ export default function TabPengaturanAkademik({
             Tambahkan akun login untuk rekan guru lain agar masing-masing dapat mengelola mata pelajaran dan PIN-nya sendiri.
           </p>
 
-          <form onSubmit={handleTambahAkunGuru} className="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
-            <input
-              type="text"
-              placeholder="Kode Login (mis: budi)"
-              value={kodeGuruBaru}
-              onChange={(e) => setKodeGuruBaru(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-              required
-            />
-            <input
-              type="text"
-              placeholder="Nama Lengkap & Gelar"
-              value={namaGuruBaru}
-              onChange={(e) => setNamaGuruBaru(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-              required
-            />
-            <input
-              type="text"
-              placeholder="PIN Awal (mis: 123456)"
-              value={pinGuruBaru}
-              onChange={(e) => setPinGuruBaru(e.target.value)}
-              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-              required
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
-            >
-              + Tambah Guru
-            </button>
+          <form onSubmit={handleTambahAkunGuru} className="space-y-3 mb-4 bg-slate-50 p-4 rounded-lg border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input
+                type="text"
+                placeholder="Kode Login (mis: budi)"
+                value={kodeGuruBaru}
+                onChange={(e) => setKodeGuruBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <input
+                type="text"
+                placeholder="Nama Lengkap & Gelar"
+                value={namaGuruBaru}
+                onChange={(e) => setNamaGuruBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <input
+                type="text"
+                placeholder="PIN Awal (mis: 123456)"
+                value={pinGuruBaru}
+                onChange={(e) => setPinGuruBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+              >
+                + Tambah Guru
+              </button>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pt-1">
+              <input
+                type="checkbox"
+                checked={isAdminBaru}
+                onChange={(e) => setIsAdminBaru(e.target.checked)}
+                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+              />
+              <span>
+                <strong>Jadikan Admin</strong> (dapat memantau semua guru & mengelola akun)
+              </span>
+            </label>
           </form>
 
           <div className="overflow-x-auto">
@@ -551,24 +769,219 @@ export default function TabPengaturanAkademik({
                     <td className="py-2 font-medium text-slate-800">{g.nama_guru}</td>
                     <td className="py-2">
                       {g.is_admin ? (
-                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">Admin Utama</span>
+                        <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">
+                          Admin
+                        </span>
                       ) : (
-                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">Guru Mapel</span>
+                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                          Guru Mapel
+                        </span>
                       )}
                     </td>
-                    <td className="py-2 text-right">
-                      {!g.is_admin && (
-                        <button
-                          type="button"
-                          onClick={() => handleHapusAkunGuru(g)}
-                          className="text-rose-600 hover:underline font-medium"
-                        >
-                          Hapus
-                        </button>
+                    <td className="py-2 text-right space-x-3">
+                      {g.id !== guruAktif.id && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAdminGuru(g)}
+                            className={
+                              'hover:underline font-medium ' +
+                              (g.is_admin ? 'text-amber-600' : 'text-blue-600')
+                            }
+                          >
+                            {g.is_admin ? 'Cabut Admin' : 'Jadikan Admin'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetPinGuru(g, 'admin')}
+                            disabled={loading}
+                            className="text-orange-600 hover:text-orange-700 hover:underline font-medium"
+                          >
+                            Reset PIN
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleHapusAkunGuru(g)}
+                            className="text-rose-600 hover:underline font-medium"
+                          >
+                            Hapus
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {guruAktif.is_super_admin && (
+        <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border-2 border-indigo-300">
+          <h2 className="text-lg font-bold text-indigo-900 mb-1">
+            5. Kelola Sekolah Terdaftar (Khusus Super Admin)
+          </h2>
+          <p className="text-xs text-slate-500 mb-4">
+            Daftarkan sekolah baru beserta akun Admin pertamanya. Data tiap sekolah terisolasi penuh dan tidak dapat saling diakses.
+          </p>
+
+          <form
+            onSubmit={handleTambahSekolahBaru}
+            className="space-y-3 mb-5 bg-indigo-50/50 p-4 rounded-lg border border-indigo-200"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Kode Sekolah (tanpa spasi)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: smkn2gowa"
+                  value={kodeSekolahBaru}
+                  onChange={(e) => setKodeSekolahBaru(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Nama Sekolah
+                </label>
+                <input
+                  type="text"
+                  placeholder="Contoh: SMKN 2 Gowa"
+                  value={namaSekolahBaru}
+                  onChange={(e) => setNamaSekolahBaru(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 pt-1">
+              <input
+                type="text"
+                placeholder="Kode Admin (mis: admin)"
+                value={kodeAdminSekolahBaru}
+                onChange={(e) => setKodeAdminSekolahBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <input
+                type="text"
+                placeholder="Nama Admin Sekolah"
+                value={namaAdminSekolahBaru}
+                onChange={(e) => setNamaAdminSekolahBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <input
+                type="text"
+                placeholder="PIN Awal Admin"
+                value={pinAdminSekolahBaru}
+                onChange={(e) => setPinAdminSekolahBaru(e.target.value)}
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+                required
+              />
+              <button
+                type="submit"
+                disabled={loading}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+              >
+                + Daftarkan Sekolah
+              </button>
+            </div>
+          </form>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2">Kode Sekolah</th>
+                  <th className="py-2">Nama Sekolah</th>
+                  <th className="py-2">Daftar Guru Terdaftar</th>
+                  <th className="py-2">Status</th>
+                  <th className="py-2 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listSekolah.map((s) => {
+                  const daftarGuruSekolahIni = guruPerSekolah.filter(
+                    (g) => g.sekolah_id === s.id
+                  );
+
+                  return (
+                    <tr key={s.id} className="border-b border-slate-100 align-top">
+                      <td className="py-2.5 font-bold text-indigo-700">
+                        {s.kode_sekolah}
+                      </td>
+                      <td className="py-2.5 font-medium text-slate-800">
+                        {s.nama_sekolah}
+                      </td>
+                      <td className="py-2.5">
+                        <div className="font-semibold text-slate-700 mb-1">
+                          Total: {daftarGuruSekolahIni.length} Guru
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {daftarGuruSekolahIni.map((g) => (
+                            <span
+                              key={g.id}
+                              className={
+                                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] border ' +
+                                (g.is_admin
+                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-200 font-medium'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200')
+                              }
+                            >
+                              <span>
+                                {g.nama_guru} ({g.kode_guru})
+                                {g.is_admin ? ' • Admin' : ''}
+                              </span>
+
+                              {guruAktif.is_super_admin && g.is_admin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetPinGuru(g, 'super_admin')}
+                                  disabled={loading}
+                                  className="ml-1 px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-white font-semibold text-[10px] transition"
+                                  title={'Reset PIN Admin ' + g.nama_guru + ' ke 123456'}
+                                >
+                                  Reset PIN Admin
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-2.5">
+                        {s.is_active ? (
+                          <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full font-semibold">
+                            Aktif
+                          </span>
+                        ) : (
+                          <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full font-semibold">
+                            Nonaktif
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {s.id !== guruAktif.sekolah_id && (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatusSekolah(s)}
+                            className={
+                              'hover:underline font-medium ' +
+                              (s.is_active ? 'text-amber-600' : 'text-emerald-600')
+                            }
+                          >
+                            {s.is_active ? 'Nonaktifkan' : 'Aktifkan Kembali'}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
