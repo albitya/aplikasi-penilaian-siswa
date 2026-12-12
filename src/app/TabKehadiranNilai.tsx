@@ -207,31 +207,39 @@ export default function TabKehadiranNilai({
     (a) => a.idPlotting === idPlottingAktif
   );
 
-  const handleKlikSelPertemuan = async (
+  const handleKetikSelPertemuan = async (
     siswaId: number,
-    pertemuanKe: number
+    pertemuanKe: number,
+    inputHuruf: string
   ) => {
     if (!idPlottingAktif) return;
+
+    const kodeBaru = inputHuruf.trim().toUpperCase();
+    if (!["", "H", "S", "I", "A"].includes(kodeBaru)) return;
 
     const kodePertemuan = formatKodePertemuan(pertemuanKe);
     const cekAda = kehadiranSesuaiMapel.find(
       (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
     );
 
-    const urutanKode = ["", "H", "S", "I", "A"];
-    const kodeSekarang = cekAda ? MAP_STATUS_KE_KODE[cekAda.status] || "" : "";
-    const indeksBerikutnya =
-      (urutanKode.indexOf(kodeSekarang) + 1) % urutanKode.length;
-    const kodeBaru = urutanKode[indeksBerikutnya];
-
     if (!kodeBaru) {
       if (cekAda) {
-        await supabase.from("kehadiran").delete().eq("id", cekAda.id);
+        const { error } = await supabase
+          .from("kehadiran")
+          .delete()
+          .eq("id", cekAda.id);
+
+        if (error) {
+          alert("Gagal menghapus kehadiran: " + error.message);
+          return;
+        }
         setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
       }
     } else {
       const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
       if (cekAda) {
+        if (cekAda.status === statusBaru) return;
+
         const { error } = await supabase
           .from("kehadiran")
           .update({ status: statusBaru })
@@ -279,6 +287,7 @@ export default function TabKehadiranNilai({
       }
     }
   };
+
 
   const handleExportDaftarHadir = () => {
     const headerBaris1: (string | number)[] = [
@@ -520,7 +529,7 @@ export default function TabKehadiranNilai({
                     >
                       {s.nama}
                     </td>
-                    {DAFTAR_PERTEMUAN.map((pertemuan) => {
+                                        {DAFTAR_PERTEMUAN.map((pertemuan) => {
                       const kodePertemuan = formatKodePertemuan(pertemuan);
                       const found = absenSiswaIni.find(
                         (k) => k.tanggal === kodePertemuan
@@ -536,20 +545,37 @@ export default function TabKehadiranNilai({
                           ? "bg-blue-100 text-blue-800 font-bold"
                           : kode === "A"
                           ? "bg-red-100 text-red-800 font-bold"
-                          : "text-slate-300 hover:bg-slate-100";
+                          : "bg-transparent text-slate-700 hover:bg-slate-100";
 
                       return (
                         <td
                           key={pertemuan}
-                          onClick={() =>
-                            handleKlikSelPertemuan(s.id, pertemuan)
-                          }
-                          className={`py-2 px-1 border-r cursor-pointer select-none transition ${warnaSel}`}
+                          className={`p-0 border-r transition ${warnaSel}`}
                         >
-                          {kode || "-"}
+                          <input
+                            type="text"
+                            maxLength={1}
+                            value={kode}
+                            placeholder="-"
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) =>
+                              handleKetikSelPertemuan(
+                                s.id,
+                                pertemuan,
+                                e.target.value
+                              )
+                            }
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            className="w-full h-8 text-center uppercase bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 placeholder:text-slate-300"
+                          />
                         </td>
                       );
                     })}
+
                     <td className="py-2 px-1 border-r font-bold text-emerald-700 bg-emerald-50/40">
                       {h}
                     </td>

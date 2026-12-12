@@ -1,8 +1,22 @@
-[{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "app.vercel.aplikasi_penilaian_siswa.twa",
-        "sha256_cert_fingerprints": ["5B:1D:86:DA:60:B0:2B:D0:E7:F1:14:DA:5A:07:D5:B9:87:93:C3:5D:B1:2C:E3:BD:97:C8:8E:4B:1E:17:56:51"]
-      }
-    }]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.my.simonas.guru.twa",
+      "sha256_cert_fingerprints": [
+        "D7:76:F9:04:27:6A:8A:C1:56:05:BB:65:D9:CE:13:11:8A:39:DA:A9:C6:3E:52:0E:85:E4:C8:BE:81:DC:0D:29"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "id.my.simonas.siswa.twa",
+      "sha256_cert_fingerprints": [
+        "1D:EA:ED:92:68:07:BE:16:EF:8C:6F:39:0F:07:E9:42:04:38:C5:CE:C1:E6:C4:64:5C:63:12:0E:7A:14:2F:6C"
+      ]
+    }
+  }
+]

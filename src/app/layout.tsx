@@ -9,21 +9,26 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Kartu Kontrol Siswa",
-  description: "Aplikasi Kartu Kontrol & Penilaian Siswa",
-  applicationName: "Kartu Kontrol Siswa",
+  title: "SiMonAS - Sistem Monitoring dan Asesmen Siswa",
+  description: "Sistem Monitoring dan Asesmen Siswa",
+  applicationName: "SiMonAS",
+  icons: {
+    icon: "/simonas-logo-192.png",
+    apple: "/simonas-logo-192.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Kartu Kontrol",
+    title: "SiMonAS",
   },
   openGraph: {
-    title: "Kartu Kontrol Siswa",
-    description: "Aplikasi Kartu Kontrol Asistensi, Kehadiran & Penilaian Siswa",
-    siteName: "Kartu Kontrol Siswa",
+    title: "SiMonAS - Sistem Monitoring dan Asesmen Siswa",
+    description: "Sistem Monitoring dan Asesmen Siswa",
+    siteName: "SiMonAS",
     type: "website",
   },
 };
+
 
 export default function RootLayout({
   children,

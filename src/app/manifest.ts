@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Kartu Kontrol Siswa",
-    short_name: "Kartu Kontrol",
-    description: "Aplikasi Kartu Kontrol & Penilaian Siswa",
+    name: "SiMonAS - Sistem Monitoring dan Asesmen Siswa",
+    short_name: "SiMonAS",
+    description: "Sistem Monitoring dan Asesmen Siswa",
     start_url: "/",
     id: "/",
     display: "standalone",
