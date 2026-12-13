@@ -1880,27 +1880,49 @@ const handleResetSemuaLog = async () => {
     className="w-full border rounded-lg p-2 text-sm"
     required
   />
-  <input
-    type="text"
-    list="daftar-kelas-plotting"
-    placeholder="Kelas (Contoh: XII TKJ 1)"
-    value={kelasSiswaBaru}
-    onChange={(e) => setKelasSiswaBaru(e.target.value)}
-    className="w-full border rounded-lg p-2 text-sm"
-    required
-  />
-  <datalist id="daftar-kelas-plotting">
-    {Array.from(
-      new Set([
-        ...listPlotting.map((p) => p.nama_kelas),
-        ...daftarSiswa.map((s) => s.kelas),
-      ])
-    )
-      .filter(Boolean)
-      .map((kls) => (
-        <option key={kls} value={kls} />
-      ))}
-  </datalist>
+  {guruAktif.is_admin || guruAktif.is_super_admin ? (
+    <>
+      <input
+        type="text"
+        list="daftar-kelas-plotting"
+        placeholder="Kelas (Contoh: XII TKJ 1)"
+        value={kelasSiswaBaru}
+        onChange={(e) => setKelasSiswaBaru(e.target.value)}
+        className="w-full border rounded-lg p-2 text-sm"
+        required
+      />
+      <datalist id="daftar-kelas-plotting">
+        {Array.from(
+          new Set([
+            ...listPlotting.map((p) => p.nama_kelas),
+            ...daftarSiswa.map((s) => s.kelas),
+          ])
+        )
+          .filter(Boolean)
+          .map((kls) => (
+            <option key={kls} value={kls} />
+          ))}
+      </datalist>
+    </>
+  ) : (
+    <select
+      value={kelasSiswaBaru}
+      onChange={(e) => setKelasSiswaBaru(e.target.value)}
+      className="w-full border rounded-lg p-2 text-sm bg-white"
+      required
+    >
+      <option value="">-- Pilih Kelas yang Diampu --</option>
+      {Array.from(
+        new Set(listPlotting.map((p) => p.nama_kelas).filter(Boolean))
+      )
+        .sort()
+        .map((kls) => (
+          <option key={kls} value={kls}>
+            {kls}
+          </option>
+        ))}
+    </select>
+  )}
   <button
     type="submit"
     className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
