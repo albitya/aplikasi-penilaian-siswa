@@ -4,11 +4,11 @@ export interface AntreanOffline {
   id: string;
   tabel: string;
   aksi: 'insert' | 'update' | 'upsert' | 'delete';
-  payload?: Record<string, any>;
+  payload?: any;
   kondisi?: Record<string, any>;
+  opsi?: Record<string, any>;
   waktu: string;
 }
-
 
 const STORAGE_KEY = 'simonas_offline_queue_v1';
 
@@ -55,8 +55,8 @@ export async function prosesAntreanOffline(): Promise<{
       let query: any;
             if (item.aksi === 'insert') {
         query = supabase.from(item.tabel).insert(item.payload || {});
-      } else if (item.aksi === 'upsert') {
-        query = supabase.from(item.tabel).upsert(item.payload || {});
+     } else if (item.aksi === 'upsert') {
+        query = supabase.from(item.tabel).upsert(item.payload || {}, item.opsi);
       } else if (item.aksi === 'update') {
         query = supabase.from(item.tabel).update(item.payload || {});
         if (item.kondisi) {
