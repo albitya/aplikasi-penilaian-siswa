@@ -432,7 +432,7 @@ const handleResetSemuaLog = async () => {
     setNilaiAngkaInput(KONVERSI_NILAI[hurufBaru] || 90);
   };
 
-    const handleTambahSiswa = async (e: React.FormEvent) => {
+      const handleTambahSiswa = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!namaSiswaBaru.trim()) return;
 
@@ -440,9 +440,18 @@ const handleResetSemuaLog = async () => {
     const namaClean = namaSiswaBaru.trim();
     const kelasClean = kelasSiswaBaru.trim();
 
+    const payloadSiswa: Record<string, any> = {
+      nisn: nisnClean,
+      nama: namaClean,
+      kelas: kelasClean,
+    };
+    if (guruAktif.sekolah_id) {
+      payloadSiswa.sekolah_id = guruAktif.sekolah_id;
+    }
+
     const { data, error } = await supabase
       .from("siswa")
-      .insert([{ nisn: nisnClean, nama: namaClean, kelas: kelasClean }])
+      .insert([payloadSiswa])
       .select()
       .single();
 
