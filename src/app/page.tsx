@@ -24,66 +24,25 @@ export default function HalamanUtama() {
   }, []);
 
   const ambilData = useCallback(async (tampilkanLoading = false) => {
-    if (tampilkanLoading) setLoading(true);
-    const [resSiswa, resTugas, resAsistensi, resKehadiran] = await Promise.all([
-      supabase.from("siswa").select("*").order("nama", { ascending: true }),
-      supabase
-        .from("penugasan")
-        .select("*")
-        .order("nomor_tugas", { ascending: true }),
-      supabase
-        .from("log_asistensi")
-        .select("*")
-        .order("id", { ascending: false }),
-      supabase.from("kehadiran").select("*"),
-    ]);
+  if (tampilkanLoading) setLoading(true);
+  const [resSiswa, resTugas, resAsistensi, resKehadiran] = await Promise.all([
+    supabase
+      .from("siswa")
+      .select("*")
+      .order("nama", { ascending: true })
+      .range(0, 4999),
+    supabase
+      .from("penugasan")
+      .select("*")
+      .order("nomor_tugas", { ascending: true }),
+    supabase
+      .from("log_asistensi")
+      .select("*")
+      .order("id", { ascending: false })
+      .range(0, 4999),
+    supabase.from("kehadiran").select("*").range(0, 9999),
+  ]);
 
-    if (resSiswa.data) setDaftarSiswa(resSiswa.data);
-
-    if (resTugas.data) {
-      setDaftarTugas(
-        resTugas.data.map((t) => ({
-          nomorTugas: t.nomor_tugas,
-          materi: t.materi,
-          idPlotting: t.id_plotting || null,
-        }))
-      );
-    }
-
-    if (resAsistensi.data) {
-      setDataAsistensi(
-        resAsistensi.data.map((a) => ({
-          id: a.id,
-          siswaId: a.siswa_id,
-          namaSiswa: a.nama_siswa,
-          kelas: a.kelas,
-          tugasKe: a.tugas_ke,
-          materi: a.materi,
-          tglPengajuan: a.tgl_pengajuan,
-          tglPeriksa: a.tgl_periksa || "-",
-          responGuru: a.respon_guru || "Menunggu Respon",
-          status: a.status || "-",
-          nilaiHuruf: a.nilai_huruf || "-",
-          nilaiAngka: a.nilai_angka ?? "-",
-          catatanGuru: a.catatan_guru || "-",
-          idPlotting: a.id_plotting || null,
-        }))
-      );
-    }
-
-    if (resKehadiran.data) {
-      setDataKehadiran(
-        resKehadiran.data.map((k) => ({
-          id: k.id,
-          siswaId: k.siswa_id,
-          tanggal: k.tanggal,
-          status: k.status,
-          idPlotting: k.id_plotting || null,
-        }))
-      );
-    }
-    if (tampilkanLoading) setLoading(false);
-  }, []);
   useEffect(() => {
     if (!cekDomainSelesai || isDomainGuru) return;
 
