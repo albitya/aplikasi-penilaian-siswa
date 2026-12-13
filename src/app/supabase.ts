@@ -29,7 +29,7 @@ function simpanKeAntreanLokal(item: {
 }
 
 function buatQueryOfflineAware(tabel: string) {
-  const realQuery: any = rawSupabase.from(tabel);
+  let builder: any = rawSupabase.from(tabel);
 
   let aksiMutasi: "insert" | "update" | "upsert" | "delete" | null = null;
   let payloadMutasi: any = undefined;
@@ -54,131 +54,133 @@ function buatQueryOfflineAware(tabel: string) {
     };
   };
 
-  const proxy: any = new Proxy(realQuery, {
-    get(target, prop: string) {
-      if (prop === "insert") {
-        return (payload: any, opsi?: any) => {
-          aksiMutasi = "insert";
-          payloadMutasi = payload;
-          opsiMutasi = opsi;
-          target.insert(payload, opsi);
-          return proxy;
-        };
-      }
-      if (prop === "update") {
-        return (payload: any, opsi?: any) => {
-          aksiMutasi = "update";
-          payloadMutasi = payload;
-          opsiMutasi = opsi;
-          target.update(payload, opsi);
-          return proxy;
-        };
-      }
-      if (prop === "upsert") {
-        return (payload: any, opsi?: any) => {
-          aksiMutasi = "upsert";
-          payloadMutasi = payload;
-          opsiMutasi = opsi;
-          target.upsert(payload, opsi);
-          return proxy;
-        };
-      }
-      if (prop === "delete") {
-        return (opsi?: any) => {
-          aksiMutasi = "delete";
-          opsiMutasi = opsi;
-          target.delete(opsi);
-          return proxy;
-        };
-      }
-      if (prop === "eq") {
-        return (kolom: string, nilai: any) => {
-          kondisiEq[kolom] = nilai;
-          target.eq(kolom, nilai);
-          return proxy;
-        };
-      }
-      if (prop === "single" || prop === "maybeSingle") {
-        return () => {
-          pakaiSingle = true;
-          target[prop]();
-          return proxy;
-        };
-      }
-      if (prop === "then") {
-        return (onFulfilled: any, onRejected: any) => {
-          const isOffline =
-            typeof window !== "undefined" && !navigator.onLine;
+  const proxy: any = new Proxy(
+    {},
+    {
+      get(_, prop: string) {
+        if (prop === "insert") {
+          return (payload: any, opsi?: any) => {
+            aksiMutasi = "insert";
+            payloadMutasi = payload;
+            opsiMutasi = opsi;
+            builder = builder.insert(payload, opsi);
+            return proxy;
+          };
+        }
+        if (prop === "update") {
+          return (payload: any, opsi?: any) => {
+            aksiMutasi = "update";
+            payloadMutasi = payload;
+            opsiMutasi = opsi;
+            builder = builder.update(payload, opsi);
+            return proxy;
+          };
+        }
+        if (prop === "upsert") {
+          return (payload: any, opsi?: any) => {
+            aksiMutasi = "upsert";
+            payloadMutasi = payload;
+            opsiMutasi = opsi;
+            builder = builder.upsert(payload, opsi);
+            return proxy;
+          };
+        }
+        if (prop === "delete") {
+          return (opsi?: any) => {
+            aksiMutasi = "delete";
+            opsiMutasi = opsi;
+            builder = builder.delete(opsi);
+            return proxy;
+          };
+        }
+        if (prop === "eq") {
+          return (kolom: string, nilai: any) => {
+            kondisiEq[kolom] = nilai;
+            builder = builder.eq(kolom, nilai);
+            return proxy;
+          };
+        }
+        if (prop === "single" || prop === "maybeSingle") {
+          return () => {
+            pakaiSingle = true;
+            builder = builder[prop]();
+            return proxy;
+          };
+        }
+        if (prop === "then") {
+          return (onFulfilled: any, onRejected: any) => {
+            const isOffline =
+              typeof window !== "undefined" && !navigator.onLine;
 
-          // Jika mutasi dijalankan saat offline, langsung simpan ke antrean tanpa error
-          if (aksiMutasi && isOffline) {
-            simpanKeAntreanLokal({
-              tabel,
-              aksi: aksiMutasi,
-              payload: payloadMutasi,
-              kondisi: Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
-              opsi: opsiMutasi,
-            });
-            return Promise.resolve(buatHasilSuksesOffline()).then(
-              onFulfilled,
-              onRejected
-            );
-          }
-
-          // Jika online, coba kirim ke Supabase; jika gagal jaringan, otomatis masuk antrean
-          return target.then(
-            (res: any) => {
-              if (
-                aksiMutasi &&
-                res?.error &&
-                (res.error.message?.includes("Failed to fetch") ||
-                  res.error.message?.includes("NetworkError") ||
-                  (typeof window !== "undefined" && !navigator.onLine))
-              ) {
-                simpanKeAntreanLokal({
-                  tabel,
-                  aksi: aksiMutasi,
-                  payload: payloadMutasi,
-                  kondisi:
-                    Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
-                  opsi: opsiMutasi,
-                });
-                return onFulfilled
-                  ? onFulfilled(buatHasilSuksesOffline())
-                  : buatHasilSuksesOffline();
-              }
-              return onFulfilled ? onFulfilled(res) : res;
-            },
-            (err: any) => {
-              if (aksiMutasi) {
-                simpanKeAntreanLokal({
-                  tabel,
-                  aksi: aksiMutasi,
-                  payload: payloadMutasi,
-                  kondisi:
-                    Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
-                  opsi: opsiMutasi,
-                });
-                return onFulfilled
-                  ? onFulfilled(buatHasilSuksesOffline())
-                  : buatHasilSuksesOffline();
-              }
-              return onRejected ? onRejected(err) : Promise.reject(err);
+            if (aksiMutasi && isOffline) {
+              simpanKeAntreanLokal({
+                tabel,
+                aksi: aksiMutasi,
+                payload: payloadMutasi,
+                kondisi:
+                  Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
+                opsi: opsiMutasi,
+              });
+              return Promise.resolve(buatHasilSuksesOffline()).then(
+                onFulfilled,
+                onRejected
+              );
             }
-          );
-        };
-      }
 
-      const val = target[prop];
-      if (typeof val === "function") {
-        return (...args: any[]) => {
-          const res = val.apply(target, args);
-          return res === target ? proxy : res;
-        };
-      }
-      return val;
-    },
-  });
+            return builder.then(
+              (res: any) => {
+                if (
+                  aksiMutasi &&
+                  res?.error &&
+                  (res.error.message?.includes("Failed to fetch") ||
+                    res.error.message?.includes("NetworkError") ||
+                    (typeof window !== "undefined" && !navigator.onLine))
+                ) {
+                  simpanKeAntreanLokal({
+                    tabel,
+                    aksi: aksiMutasi,
+                    payload: payloadMutasi,
+                    kondisi:
+                      Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
+                    opsi: opsiMutasi,
+                  });
+                  return onFulfilled
+                    ? onFulfilled(buatHasilSuksesOffline())
+                    : buatHasilSuksesOffline();
+                }
+                return onFulfilled ? onFulfilled(res) : res;
+              },
+              (err: any) => {
+                if (aksiMutasi) {
+                  simpanKeAntreanLokal({
+                    tabel,
+                    aksi: aksiMutasi,
+                    payload: payloadMutasi,
+                    kondisi:
+                      Object.keys(kondisiEq).length > 0 ? kondisiEq : undefined,
+                    opsi: opsiMutasi,
+                  });
+                  return onFulfilled
+                    ? onFulfilled(buatHasilSuksesOffline())
+                    : buatHasilSuksesOffline();
+                }
+                return onRejected ? onRejected(err) : Promise.reject(err);
+              }
+            );
+          };
+        }
+
+        const val = builder[prop];
+        if (typeof val === "function") {
+          return (...args: any[]) => {
+            builder = val.apply(builder, args);
+            return proxy;
+          };
+        }
+        return val;
+      },
+    }
+  );
 
   return proxy;
 }
