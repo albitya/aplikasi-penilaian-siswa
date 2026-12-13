@@ -433,59 +433,101 @@ const handleResetSemuaLog = async () => {
   };
 
       const handleTambahSiswa = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!namaSiswaBaru.trim()) return;
+  e.preventDefault();
+  if (!namaSiswaBaru.trim()) return;
 
-    const nisnClean = nisnBaru.trim();
-    const namaClean = namaSiswaBaru.trim();
-    const kelasClean = kelasSiswaBaru.trim();
+  const nisnClean = nisnBaru.trim();
+  const namaClean = namaSiswaBaru.trim();
+  const kelasClean = kelasSiswaBaru.trim();
 
-    const payloadSiswa: Record<string, any> = {
-      nisn: nisnClean,
-      nama: namaClean,
-      kelas: kelasClean,
-    };
-    if (guruAktif.sekolah_id) {
-      payloadSiswa.sekolah_id = guruAktif.sekolah_id;
-    }
+  const payloadSiswa: Record<string, any> = {
+    nisn: nisnClean,
+    nama: namaClean,
+    kelas: kelasClean,
+  };
+  if (guruAktif.sekolah_id) {
+    payloadSiswa.sekolah_id = guruAktif.sekolah_id;
+  }
 
-    const { data, error } = await supabase
-      .from("siswa")
-      .insert([payloadSiswa])
-      .select()
-      .single();
+  // JIKA SEDANG OFFLINE: Masukkan langsung ke antrean offlineSync.ts pakai 'upsert'
+  if (!navigator.onLine) {
+    tambahAntreanOffline({
+      tabel: "siswa",
+      aksi: "upsert",
+      payload: [payloadSiswa],
+      opsi: { onConflict: "nisn" },
+    });
 
-    if (error) {
-      alert(
-        "Gagal menyimpan siswa (pastikan NISN belum terdaftar): " + error.message
-      );
-      return;
-    }
-
-    // Sinkronkan ke master_siswa dan rombel_siswa (multi-tahun)
-    await supabase
-      .from("master_siswa")
-      .upsert([{ nisn: nisnClean, nama_siswa: namaClean }], {
-        onConflict: "nisn",
-      });
+    tambahAntreanOffline({
+      tabel: "master_siswa",
+      aksi: "upsert",
+      payload: [{ nisn: nisnClean, nama_siswa: namaClean }],
+      opsi: { onConflict: "nisn" },
+    });
 
     if (tpTerpilih) {
-      await supabase
-        .from("rombel_siswa")
-        .upsert(
-          [{ nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean }],
-          { onConflict: "nisn,id_tp" }
-        );
+      tambahAntreanOffline({
+        tabel: "rombel_siswa",
+        aksi: "upsert",
+        payload: [
+          { nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean },
+        ],
+        opsi: { onConflict: "nisn,id_tp" },
+      });
     }
 
-    if (data) {
-      setDaftarSiswa([...daftarSiswa, data]);
-      setNamaSiswaBaru("");
-      setNisnBaru("");
-      setKelasSiswaBaru("");
-      alert("Data siswa berhasil disimpan ke database!");
-    }
-  };
+    // Langsung tampilkan siswa di tabel layar saat offline
+    const siswaSementara = {
+      id: `temp-${Date.now()}`,
+      ...payloadSiswa,
+    };
+    setDaftarSiswa([...daftarSiswa, siswaSementara as any]);
+    setNamaSiswaBaru("");
+    setNisnBaru("");
+    setKelasSiswaBaru("");
+    alert("Offline: Data siswa masuk antrean dan akan otomatis terkirim saat online.");
+    return;
+  }
+
+  // JIKA SEDANG ONLINE: Simpan langsung ke Supabase seperti biasa
+  const { data, error } = await supabase
+    .from("siswa")
+    .upsert([payloadSiswa], { onConflict: "nisn" })
+    .select()
+    .single();
+
+  if (error) {
+    alert(
+      "Gagal menyimpan siswa (pastikan data valid): " + error.message
+    );
+    return;
+  }
+
+  await supabase
+    .from("master_siswa")
+    .upsert([{ nisn: nisnClean, nama_siswa: namaClean }], {
+      onConflict: "nisn",
+    });
+
+  if (tpTerpilih) {
+    await supabase
+      .from("rombel_siswa")
+      .upsert(
+        [{ nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean }],
+        { onConflict: "nisn,id_tp" }
+      );
+  }
+
+  if (data) {
+    setDaftarSiswa([...daftarSiswa, data]);
+    setNamaSiswaBaru("");
+    setNisnBaru("");
+    setKelasSiswaBaru("");
+    alert("Data siswa berhasil disimpan ke database!");
+  }
+};
+
+
 
   const handleDownloadTemplate = () => {
     const contoh = [
