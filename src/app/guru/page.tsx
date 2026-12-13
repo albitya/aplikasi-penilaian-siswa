@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "../supabase";
 import { Siswa, Penugasan, LogAsistensi, Kehadiran, DataGuru } from "../types";
 import DeviceGuru from "../DeviceGuru";
-
+import { tambahAntreanOffline } from "../offlineSync";
 export default function HalamanGuru() {
   const [guruAktif, setGuruAktif] = useState<DataGuru | null>(null);
   const [kodeSekolahInput, setKodeSekolahInput] = useState("");
@@ -186,38 +186,73 @@ export default function HalamanGuru() {
   };
 
   const handleSimpanValidasi = async (
-    id: number,
-    status: "Belum Tuntas" | "Tuntas",
-    nilaiHuruf: string,
-    nilaiAngka: number,
-    catatan: string
-  ) => {
-    const tglHariIni = new Date().toISOString().split("T")[0];
-    const nilaiHurufFinal = status === "Tuntas" ? nilaiHuruf : "-";
-    const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
-    const catatanFinal = catatan || "-";
+  id: number,
+  status: "Belum Tuntas" | "Tuntas",
+  nilaiHuruf: string,
+  nilaiAngka: number,
+  catatan: string
+) => {
+  const tglHariIni = new Date().toISOString().split("T")[0];
+  const nilaiHurufFinal = status === "Tuntas" ? nilaiHuruf : "-";
+  const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
+  const catatanFinal = catatan || "-";
 
-    const { error } = await supabase
-      .from("log_asistensi")
-      .update({
-        tgl_periksa: tglHariIni,
-        respon_guru: "Sudah Direspon",
-        status,
-        nilai_huruf: nilaiHurufFinal,
-        nilai_angka: String(nilaiAngkaFinal),
-        catatan_guru: catatanFinal,
-        pemeriksa_nama: guruAktif?.nama_guru || "Guru",
-        waktu_respon: new Date().toISOString(),
-      })
-      .eq("id", id);
-
-    if (error) {
-      alert("Gagal menyimpan validasi nilai: " + error.message);
-      return;
-    }
-
-    await ambilData(false);
+  const payloadUpdate = {
+    tgl_periksa: tglHariIni,
+    respon_guru: "Sudah Direspon",
+    status,
+    nilai_huruf: nilaiHurufFinal,
+    nilai_angka: String(nilaiAngkaFinal),
+    catatan_guru: catatanFinal,
+    pemeriksa_nama: guruAktif?.nama_guru || "Guru",
+    waktu_respon: new Date().toISOString(),
   };
+
+  // Perbarui tampilan di layar seketika (optimistic update)
+  setDataAsistensi((prev) =>
+    prev.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            tglPeriksa: tglHariIni,
+            responGuru: "Sudah Direspon",
+            status,
+            nilaiHuruf: nilaiHurufFinal,
+            nilaiAngka: nilaiAngkaFinal,
+            catatanGuru: catatanFinal,
+          }
+        : item
+    )
+  );
+
+  if (!navigator.onLine) {
+    tambahAntreanOffline({
+      tabel: "log_asistensi",
+      aksi: "update",
+      payload: payloadUpdate,
+      kondisi: { id },
+    });
+    return;
+  }
+
+  const { error } = await supabase
+    .from("log_asistensi")
+    .update(payloadUpdate)
+    .eq("id", id);
+
+  if (error) {
+    tambahAntreanOffline({
+      tabel: "log_asistensi",
+      aksi: "update",
+      payload: payloadUpdate,
+      kondisi: { id },
+    });
+    return;
+  }
+
+  await ambilData(false);
+};
+
 
     return (
     <div className="min-h-screen bg-slate-100 p-4 md:p-6">

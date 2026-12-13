@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { supabase } from "./supabase";
 import * as XLSX from "xlsx";
 import { Siswa, Penugasan, LogAsistensi, Kehadiran } from "./types";
-
+import { tambahAntreanOffline } from "./offlineSync";
 type Props = {
   mode: "kehadiran" | "nilai_akhir";
   daftarSiswa: Siswa[];

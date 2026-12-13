@@ -15,6 +15,10 @@ import {
 } from "./types";
 import TabKehadiranNilai from "./TabKehadiranNilai";
 import TabPengaturanAkademik from "./TabPengaturanAkademik";
+import {
+  ambilAntreanOffline,
+  prosesAntreanOffline,
+} from "./offlineSync";
 
 type Props = {
   guruAktif: DataGuru;
@@ -705,6 +709,59 @@ const handleResetSemuaLog = async () => {
     setSimpanIntervalLoading(false);
   };
 
+    const [isOnline, setIsOnline] = useState(true);
+  const [jumlahAntrean, setJumlahAntrean] = useState(0);
+  const [sedangSinkron, setSedangSinkron] = useState(false);
+
+  const jalankanSinkronisasiOffline = async () => {
+    if (!navigator.onLine) return;
+    const sisaAwal = ambilAntreanOffline().length;
+    if (sisaAwal === 0) return;
+
+    setSedangSinkron(true);
+    const hasil = await prosesAntreanOffline();
+    setJumlahAntrean(hasil.sisa);
+    setSedangSinkron(false);
+
+    if (hasil.berhasil > 0) {
+      await loadDataAkademik(tpTerpilih?.id, guruDipantauId);
+    }
+  };
+
+  useEffect(() => {
+    setIsOnline(navigator.onLine);
+    setJumlahAntrean(ambilAntreanOffline().length);
+
+    jalankanSinkronisasiOffline();
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      jalankanSinkronisasiOffline();
+    };
+    const handleOffline = () => setIsOnline(false);
+    const handleQueueUpdate = () =>
+      setJumlahAntrean(ambilAntreanOffline().length);
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (ambilAntreanOffline().length > 0) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("simonas-queue-updated", handleQueueUpdate);
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("simonas-queue-updated", handleQueueUpdate);
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, []);
+
       return (
     <div className="space-y-6">
       {/* HEADER APLIKASI */}
@@ -732,6 +789,41 @@ const handleResetSemuaLog = async () => {
 
       </header>
 
+      {(!isOnline || jumlahAntrean > 0 || sedangSinkron) && (
+        <div
+          className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
+            !isOnline
+              ? "bg-amber-50 border-amber-300 text-amber-900"
+              : "bg-blue-50 border-blue-300 text-blue-900"
+          }`}
+        >
+          <div>
+            {!isOnline ? (
+              <span>
+                ⚠️ <strong>Mode Offline:</strong> Koneksi internet terputus. Perubahan data disimpan sementara di laptop ({jumlahAntrean} antrean).
+              </span>
+            ) : sedangSinkron ? (
+              <span>
+                🔄 <strong>Menyinkronkan {jumlahAntrean} data tertunda</strong> ke server Supabase...
+              </span>
+            ) : (
+              <span>
+                ⏳ Terdapat <strong>{jumlahAntrean} data</strong> belum terkirim ke server.
+              </span>
+            )}
+          </div>
+
+          {isOnline && jumlahAntrean > 0 && !sedangSinkron && (
+            <button
+              type="button"
+              onClick={jalankanSinkronisasiOffline}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-lg font-semibold"
+            >
+              Kirim Sekarang
+            </button>
+          )}
+        </div>
+      )}
 
             {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
