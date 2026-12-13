@@ -26,14 +26,16 @@ export function tambahAntreanOffline(
   item: Omit<AntreanOffline, 'id' | 'waktu'>
 ) {
   if (typeof window === 'undefined') return;
-  const daftar = ambilAntreanOffline();
-  daftar.push({
-    ...item,
-    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    waktu: new Date().toISOString(),
-  });
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(daftar));
-  window.dispatchEvent(new Event('simonas-queue-updated'));
+  try {
+    const daftar = ambilAntreanOffline();
+    daftar.push({
+      ...item,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      waktu: new Date().toISOString(),
+    });
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(daftar));
+    window.dispatchEvent(new Event('simonas-queue-updated'));
+  } catch {}
 }
 
 export async function prosesAntreanOffline(): Promise<{
@@ -53,9 +55,9 @@ export async function prosesAntreanOffline(): Promise<{
   for (const item of daftar) {
     try {
       let query: any;
-            if (item.aksi === 'insert') {
+      if (item.aksi === 'insert') {
         query = supabase.from(item.tabel).insert(item.payload || {});
-     } else if (item.aksi === 'upsert') {
+      } else if (item.aksi === 'upsert') {
         query = supabase.from(item.tabel).upsert(item.payload || {}, item.opsi);
       } else if (item.aksi === 'update') {
         query = supabase.from(item.tabel).update(item.payload || {});
@@ -73,10 +75,19 @@ export async function prosesAntreanOffline(): Promise<{
         }
       }
 
-
       const { error } = await query;
       if (error) {
-        gagal.push(item);
+        console.error('Gagal sinkron item antrean:', item, error.message);
+        if (
+          error.message?.includes('Failed to fetch') ||
+          error.message?.includes('NetworkError')
+        ) {
+          gagal.push(item);
+        } else {
+          alert(
+            `Data antrean pada tabel "${item.tabel}" ditolak server: ${error.message}`
+          );
+        }
       } else {
         berhasil++;
       }
