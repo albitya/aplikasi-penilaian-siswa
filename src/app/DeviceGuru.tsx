@@ -440,16 +440,14 @@ const handleResetSemuaLog = async () => {
   const namaClean = namaSiswaBaru.trim();
   const kelasClean = kelasSiswaBaru.trim();
 
-  const payloadSiswa: Record<string, any> = {
+  // Samakan persis dengan struktur kolom handleUploadExcel
+  const payloadSiswa = {
     nisn: nisnClean,
     nama: namaClean,
     kelas: kelasClean,
   };
-  if (guruAktif.sekolah_id) {
-    payloadSiswa.sekolah_id = guruAktif.sekolah_id;
-  }
 
-  // JIKA SEDANG OFFLINE: Masukkan langsung ke antrean offlineSync.ts pakai 'upsert'
+  // 1. JIKA SEDANG OFFLINE: Masukkan ke antrean offlineSync.ts
   if (!navigator.onLine) {
     tambahAntreanOffline({
       tabel: "siswa",
@@ -476,12 +474,13 @@ const handleResetSemuaLog = async () => {
       });
     }
 
-    // Langsung tampilkan siswa di tabel layar saat offline
     const siswaSementara = {
       id: `temp-${Date.now()}`,
       ...payloadSiswa,
     };
     setDaftarSiswa([...daftarSiswa, siswaSementara as any]);
+    setFilterKelasDb(kelasClean);
+    setHalamanSiswa(1);
     setNamaSiswaBaru("");
     setNisnBaru("");
     setKelasSiswaBaru("");
@@ -489,17 +488,14 @@ const handleResetSemuaLog = async () => {
     return;
   }
 
-  // JIKA SEDANG ONLINE: Simpan langsung ke Supabase seperti biasa
+  // 2. JIKA SEDANG ONLINE: Simpan persis seperti handleUploadExcel
   const { data, error } = await supabase
     .from("siswa")
     .upsert([payloadSiswa], { onConflict: "nisn" })
-    .select()
-    .single();
+    .select();
 
   if (error) {
-    alert(
-      "Gagal menyimpan siswa (pastikan data valid): " + error.message
-    );
+    alert("Gagal menyimpan siswa: " + error.message);
     return;
   }
 
@@ -519,15 +515,20 @@ const handleResetSemuaLog = async () => {
   }
 
   if (data) {
-    setDaftarSiswa([...daftarSiswa, data]);
+    const resAll = await supabase
+      .from("siswa")
+      .select("*")
+      .order("nama", { ascending: true });
+    if (resAll.data) setDaftarSiswa(resAll.data);
+
+    setFilterKelasDb(kelasClean);
+    setHalamanSiswa(1);
     setNamaSiswaBaru("");
     setNisnBaru("");
     setKelasSiswaBaru("");
     alert("Data siswa berhasil disimpan ke database!");
   }
 };
-
-
 
   const handleDownloadTemplate = () => {
     const contoh = [
