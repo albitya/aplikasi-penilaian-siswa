@@ -7,6 +7,21 @@ import DeviceGuru from "../DeviceGuru";
 import { tambahAntreanOffline } from "../offlineSync";
 export default function HalamanGuru() {
   const [guruAktif, setGuruAktif] = useState<DataGuru | null>(null);
+
+  // Otomatis pulihkan sesi login dari simonas_offline_auth saat refresh (F5)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const rawAuth = localStorage.getItem("simonas_offline_auth");
+      if (rawAuth) {
+        const saved = JSON.parse(rawAuth);
+        if (saved?.guruData && !saved?.sudahLogout) {
+          setGuruAktif(saved.guruData);
+        }
+      }
+    } catch { }
+  }, []);
+
   const [kodeSekolahInput, setKodeSekolahInput] = useState("");
   const [kodeGuruInput, setKodeGuruInput] = useState("");
   const [pinInput, setPinInput] = useState("");
@@ -181,9 +196,14 @@ export default function HalamanGuru() {
           saved.guruData
         ) {
           setGuruAktif(saved.guruData);
+          localStorage.setItem(
+            "simonas_offline_auth",
+            JSON.stringify({ ...saved, sudahLogout: false })
+          );
           setErrorPin("");
           setPinInput("");
           return;
+
         } else {
           setErrorPin(
             "Mode Offline: Kode Sekolah, Username Guru, atau PIN tidak cocok dengan akun terakhir di perangkat ini."
@@ -329,11 +349,26 @@ export default function HalamanGuru() {
       return;
     }
 
-    await ambilData(false);
+       await ambilData(false);
   };
 
+  const handleLogout = () => {
+    if (!confirm("Keluar dari sesi guru saat ini?")) return;
+    try {
+      const rawAuth = localStorage.getItem("simonas_offline_auth");
+      if (rawAuth) {
+        const saved = JSON.parse(rawAuth);
+        localStorage.setItem(
+          "simonas_offline_auth",
+          JSON.stringify({ ...saved, sudahLogout: true })
+        );
+      }
+    } catch {}
+    setGuruAktif(null);
+  };
 
   return (
+
     <div className="min-h-screen bg-slate-100 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         {!guruAktif ? (
