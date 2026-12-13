@@ -432,7 +432,7 @@ const handleResetSemuaLog = async () => {
     setNilaiAngkaInput(KONVERSI_NILAI[hurufBaru] || 90);
   };
 
-      const handleTambahSiswa = async (e: React.FormEvent) => {
+    const handleTambahSiswa = async (e: React.FormEvent) => {
   e.preventDefault();
   if (!namaSiswaBaru.trim()) return;
 
@@ -440,12 +440,15 @@ const handleResetSemuaLog = async () => {
   const namaClean = namaSiswaBaru.trim();
   const kelasClean = kelasSiswaBaru.trim();
 
-  // Samakan persis dengan struktur kolom handleUploadExcel
-  const payloadSiswa = {
+  // Wajib sertakan sekolah_id agar terbaca oleh query halaman guru
+  const payloadSiswa: Record<string, any> = {
     nisn: nisnClean,
     nama: namaClean,
     kelas: kelasClean,
   };
+  if (guruAktif.sekolah_id) {
+    payloadSiswa.sekolah_id = guruAktif.sekolah_id;
+  }
 
   // 1. JIKA SEDANG OFFLINE: Masukkan ke antrean offlineSync.ts
   if (!navigator.onLine) {
@@ -488,7 +491,7 @@ const handleResetSemuaLog = async () => {
     return;
   }
 
-  // 2. JIKA SEDANG ONLINE: Simpan persis seperti handleUploadExcel
+  // 2. JIKA SEDANG ONLINE: Simpan langsung ke Supabase beserta sekolah_id
   const { data, error } = await supabase
     .from("siswa")
     .upsert([payloadSiswa], { onConflict: "nisn" })
@@ -514,13 +517,13 @@ const handleResetSemuaLog = async () => {
       );
   }
 
-  if (data) {
-    const resAll = await supabase
-      .from("siswa")
-      .select("*")
-      .order("nama", { ascending: true });
-    if (resAll.data) setDaftarSiswa(resAll.data);
-
+  if (data && data.length > 0) {
+    setDaftarSiswa((prev) => {
+      const sudahAda = prev.some((s) => s.nisn === nisnClean);
+      return sudahAda
+        ? prev.map((s) => (s.nisn === nisnClean ? data[0] : s))
+        : [...prev, data[0]];
+    });
     setFilterKelasDb(kelasClean);
     setHalamanSiswa(1);
     setNamaSiswaBaru("");
@@ -529,6 +532,7 @@ const handleResetSemuaLog = async () => {
     alert("Data siswa berhasil disimpan ke database!");
   }
 };
+
 
   const handleDownloadTemplate = () => {
     const contoh = [
