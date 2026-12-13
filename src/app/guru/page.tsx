@@ -26,6 +26,24 @@ export default function HalamanGuru() {
         return;
       }
 
+      const cacheDataKey = `simonas_cache_data_${guruAktif.id}`;
+
+      // Jika sedang offline, langsung muat data terakhir dari localStorage
+      if (typeof window !== "undefined" && !navigator.onLine) {
+        try {
+          const tersimpan = localStorage.getItem(cacheDataKey);
+          if (tersimpan) {
+            const parsed = JSON.parse(tersimpan);
+            if (parsed.daftarSiswa) setDaftarSiswa(parsed.daftarSiswa);
+            if (parsed.daftarTugas) setDaftarTugas(parsed.daftarTugas);
+            if (parsed.dataAsistensi) setDataAsistensi(parsed.dataAsistensi);
+            if (parsed.dataKehadiran) setDataKehadiran(parsed.dataKehadiran);
+          }
+        } catch {}
+        if (tampilkanLoading) setLoading(false);
+        return;
+      }
+
       if (tampilkanLoading) setLoading(true);
 
       let querySiswa = supabase
@@ -50,53 +68,61 @@ export default function HalamanGuru() {
         supabase.from("kehadiran").select("*"),
       ]);
 
-      if (resSiswa.data) setDaftarSiswa(resSiswa.data);
+      const siswaBaru = resSiswa.data || [];
+      if (resSiswa.data) setDaftarSiswa(siswaBaru);
 
-      if (resTugas.data) {
-        setDaftarTugas(
-          resTugas.data.map((t) => ({
-            id: t.id,
-            nomorTugas: t.nomor_tugas,
-            materi: t.materi,
-            idPlotting: t.id_plotting || null,
-          }))
-        );
+      const tugasBaru = (resTugas.data || []).map((t) => ({
+        id: t.id,
+        nomorTugas: t.nomor_tugas,
+        materi: t.materi,
+        idPlotting: t.id_plotting || null,
+      }));
+      if (resTugas.data) setDaftarTugas(tugasBaru);
+
+      const asistensiBaru = (resAsistensi.data || []).map((a) => ({
+        id: a.id,
+        siswaId: a.siswa_id,
+        namaSiswa: a.nama_siswa,
+        kelas: a.kelas,
+        tugasKe: a.tugas_ke,
+        materi: a.materi,
+        tglPengajuan: a.tgl_pengajuan,
+        tglPeriksa: a.tgl_periksa || "-",
+        responGuru: a.respon_guru || "Menunggu Respon",
+        status: a.status || "-",
+        nilaiHuruf: a.nilai_huruf || "-",
+        nilaiAngka: a.nilai_angka ?? "-",
+        catatanGuru: a.catatan_guru || "-",
+        idPlotting: a.id_plotting || null,
+        pemeriksaNama: a.pemeriksa_nama || "-",
+        waktuRespon: a.waktu_respon || "-",
+      }));
+      if (resAsistensi.data) setDataAsistensi(asistensiBaru);
+
+      const kehadiranBaru = (resKehadiran.data || []).map((k) => ({
+        id: k.id,
+        siswaId: k.siswa_id,
+        tanggal: k.tanggal,
+        status: k.status,
+        idPlotting: k.id_plotting || null,
+      }));
+      if (resKehadiran.data) setDataKehadiran(kehadiranBaru);
+
+      // Simpan salinan data terbaru ke localStorage untuk cadangan offline
+      if (resSiswa.data && typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            cacheDataKey,
+            JSON.stringify({
+              daftarSiswa: siswaBaru,
+              daftarTugas: tugasBaru,
+              dataAsistensi: asistensiBaru,
+              dataKehadiran: kehadiranBaru,
+            })
+          );
+        } catch {}
       }
 
-      if (resAsistensi.data) {
-        setDataAsistensi(
-          resAsistensi.data.map((a) => ({
-            id: a.id,
-            siswaId: a.siswa_id,
-            namaSiswa: a.nama_siswa,
-            kelas: a.kelas,
-            tugasKe: a.tugas_ke,
-            materi: a.materi,
-            tglPengajuan: a.tgl_pengajuan,
-            tglPeriksa: a.tgl_periksa || "-",
-            responGuru: a.respon_guru || "Menunggu Respon",
-            status: a.status || "-",
-            nilaiHuruf: a.nilai_huruf || "-",
-            nilaiAngka: a.nilai_angka ?? "-",
-            catatanGuru: a.catatan_guru || "-",
-            idPlotting: a.id_plotting || null,
-            pemeriksaNama: a.pemeriksa_nama || "-",
-            waktuRespon: a.waktu_respon || "-",
-          }))
-        );
-      }
-
-      if (resKehadiran.data) {
-        setDataKehadiran(
-          resKehadiran.data.map((k) => ({
-            id: k.id,
-            siswaId: k.siswa_id,
-            tanggal: k.tanggal,
-            status: k.status,
-            idPlotting: k.id_plotting || null,
-          }))
-        );
-      }
       if (tampilkanLoading) setLoading(false);
     },
     [guruAktif]
@@ -134,9 +160,42 @@ export default function HalamanGuru() {
     const pinBersih = pinInput.trim();
     if (!sekolahBersih || !kodeBersih || !pinBersih) return;
 
+    // Jika perangkat sedang offline, cek kredensial dari cache login terakhir
+    if (typeof window !== "undefined" && !navigator.onLine) {
+      try {
+        const rawAuth = localStorage.getItem("simonas_offline_auth");
+        if (!rawAuth) {
+          setErrorPin(
+            "Anda sedang offline dan belum pernah login online di perangkat ini sebelumnya."
+          );
+          return;
+        }
+        const saved = JSON.parse(rawAuth);
+        if (
+          saved.kodeSekolah === sekolahBersih &&
+          saved.kodeGuru === kodeBersih &&
+          saved.pin === pinBersih &&
+          saved.guruData
+        ) {
+          setGuruAktif(saved.guruData);
+          setErrorPin("");
+          setPinInput("");
+          return;
+        } else {
+          setErrorPin(
+            "Mode Offline: Kode Sekolah, Username Guru, atau PIN tidak cocok dengan akun terakhir di perangkat ini."
+          );
+          return;
+        }
+      } catch {
+        setErrorPin("Gagal membaca data login offline.");
+        return;
+      }
+    }
+
     setSedangCekLogin(true);
 
-       const { data: sekolahData, error: errSekolah } = await supabase
+    const { data: sekolahData, error: errSekolah } = await supabase
       .from("data_sekolah")
       .select("id, kode_sekolah, nama_sekolah, is_active")
       .ilike("kode_sekolah", sekolahBersih)
@@ -154,7 +213,7 @@ export default function HalamanGuru() {
       return;
     }
 
-        const { data, error } = await supabase
+    const { data, error } = await supabase
       .from("data_guru")
       .select("*")
       .eq("sekolah_id", sekolahData.id)
@@ -174,13 +233,30 @@ export default function HalamanGuru() {
       return;
     }
 
-    setGuruAktif({
+    const guruLengkap = {
       ...data,
       data_sekolah: {
         kode_sekolah: sekolahData.kode_sekolah,
         nama_sekolah: sekolahData.nama_sekolah,
       },
-    });
+    };
+
+    // Simpan kredensial & profil untuk login offline berikutnya
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(
+          "simonas_offline_auth",
+          JSON.stringify({
+            kodeSekolah: sekolahBersih,
+            kodeGuru: kodeBersih,
+            pin: pinBersih,
+            guruData: guruLengkap,
+          })
+        );
+      } catch {}
+    }
+
+    setGuruAktif(guruLengkap);
     setErrorPin("");
     setPinInput("");
   };
