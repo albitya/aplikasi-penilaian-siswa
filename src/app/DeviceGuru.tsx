@@ -18,7 +18,9 @@ import TabPengaturanAkademik from "./TabPengaturanAkademik";
 import {
   ambilAntreanOffline,
   prosesAntreanOffline,
+  tambahAntreanOffline,
 } from "./offlineSync";
+
 
 type Props = {
   guruAktif: DataGuru;
@@ -684,30 +686,58 @@ const handleResetSemuaLog = async () => {
   }, [tpTerpilih]);
 
   const handleSimpanIntervalHeader = async () => {
-    if (!tpTerpilih?.id) {
-      alert("Pilih Tahun Pelajaran terlebih dahulu.");
+  if (!tpTerpilih?.id) {
+    alert("Pilih Tahun Pelajaran terlebih dahulu.");
+    return;
+  }
+  for (const h of ["A", "B", "C", "D"] as const) {
+    if (intervalHeader[h].min > intervalHeader[h].max) {
+      alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
       return;
     }
-    for (const h of ["A", "B", "C", "D"] as const) {
-      if (intervalHeader[h].min > intervalHeader[h].max) {
-        alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
-        return;
-      }
-    }
-    setSimpanIntervalLoading(true);
-    const { error } = await supabase
-      .from("tahun_pelajaran")
-      .update({ interval_predikat: intervalHeader })
-      .eq("id", tpTerpilih.id);
+  }
 
-    if (error) {
-      alert("Gagal menyimpan interval predikat: " + error.message);
-    } else {
-      await loadDataAkademik(tpTerpilih.id);
-      alert("Interval Predikat Nilai berhasil disimpan!");
-    }
-    setSimpanIntervalLoading(false);
-  };
+  // Perbarui state lokal seketika agar langsung berefek di tabel nilai
+  setTpTerpilih((prev: any) =>
+    prev ? { ...prev, interval_predikat: intervalHeader } : prev
+  );
+
+  if (!navigator.onLine) {
+    tambahAntreanOffline({
+      tabel: "tahun_pelajaran",
+      aksi: "update",
+      payload: { interval_predikat: intervalHeader },
+      kondisi: { id: tpTerpilih.id },
+    });
+    alert(
+      "Mode Offline: Perubahan Interval Predikat disimpan sementara di laptop dan akan terkirim otomatis saat online!"
+    );
+    return;
+  }
+
+  setSimpanIntervalLoading(true);
+  const { error } = await supabase
+    .from("tahun_pelajaran")
+    .update({ interval_predikat: intervalHeader })
+    .eq("id", tpTerpilih.id);
+
+  if (error) {
+    tambahAntreanOffline({
+      tabel: "tahun_pelajaran",
+      aksi: "update",
+      payload: { interval_predikat: intervalHeader },
+      kondisi: { id: tpTerpilih.id },
+    });
+    alert(
+      "Koneksi terganggu: Perubahan Interval Predikat disimpan di antrean laptop dan akan terkirim otomatis saat sinyal pulih."
+    );
+  } else {
+    await loadDataAkademik(tpTerpilih.id);
+    alert("Interval Predikat Nilai berhasil disimpan!");
+  }
+  setSimpanIntervalLoading(false);
+};
+
 
     const [isOnline, setIsOnline] = useState(true);
   const [jumlahAntrean, setJumlahAntrean] = useState(0);
