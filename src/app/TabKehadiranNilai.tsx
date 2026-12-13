@@ -151,7 +151,7 @@ export default function TabKehadiranNilai({
             }
           });
         }
-      } catch {}
+      } catch { }
     };
 
     muatSemuaPengaturan();
@@ -167,10 +167,10 @@ export default function TabKehadiranNilai({
       await supabase
         .from("pengaturan_aplikasi")
         .upsert([{ kunci, nilai: jsonStr }], { onConflict: "kunci" });
-    } catch {}
+    } catch { }
   };
 
-    const handleUbahTanggalPertemuan = async (
+  const handleUbahTanggalPertemuan = async (
     pertemuanKe: number,
     nilaiBaru: string
   ) => {
@@ -190,7 +190,7 @@ export default function TabKehadiranNilai({
       const [thn, bln, tgl] = nilaiBaru.split("-");
       teksTampil = `${tgl}/${bln}/${thn}`;
       objekTanggal = new Date(Number(thn), Number(bln) - 1, Number(tgl));
-    } 
+    }
     // 2. Cek jika diketik manual dengan format DD/MM/YYYY atau DD-MM-YYYY
     else if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(teksTampil)) {
       const [tgl, bln, thn] = teksTampil.split(/[\/\-]/);
@@ -254,7 +254,7 @@ export default function TabKehadiranNilai({
     await simpanKePengaturan(kunciUjian, updated);
   };
 
-      const siswaTerfilter = daftarSiswa.filter((s) => {
+  const siswaTerfilter = daftarSiswa.filter((s) => {
     const cocokKelas = kelasHeader === "Semua" || s.kelas === kelasHeader;
     const kataKunci = cariSiswa.trim().toLowerCase();
     const cocokNama =
@@ -278,147 +278,147 @@ export default function TabKehadiranNilai({
   );
 
   const handleKetikSelPertemuan = async (
-  siswaId: number,
-  pertemuanKe: number,
-  inputHuruf: string
-) => {
-  if (!idPlottingAktif) return;
+    siswaId: number,
+    pertemuanKe: number,
+    inputHuruf: string
+  ) => {
+    if (!idPlottingAktif) return;
 
-  const kodeBaru = inputHuruf.trim().toUpperCase();
-  if (!["", "H", "S", "I", "A"].includes(kodeBaru)) return;
+    const kodeBaru = inputHuruf.trim().toUpperCase();
+    if (!["", "H", "S", "I", "A"].includes(kodeBaru)) return;
 
-  const kodePertemuan = formatKodePertemuan(pertemuanKe);
-  const cekAda = kehadiranSesuaiMapel.find(
-    (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
-  );
+    const kodePertemuan = formatKodePertemuan(pertemuanKe);
+    const cekAda = kehadiranSesuaiMapel.find(
+      (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
+    );
 
-  if (!kodeBaru) {
-    if (cekAda) {
-      setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
+    if (!kodeBaru) {
+      if (cekAda) {
+        setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
 
-      if (!navigator.onLine) {
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "delete",
-          kondisi: { id: cekAda.id },
-        });
-        return;
-      }
+        if (!navigator.onLine) {
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "delete",
+            kondisi: { id: cekAda.id },
+          });
+          return;
+        }
 
-      const { error } = await supabase
-        .from("kehadiran")
-        .delete()
-        .eq("id", cekAda.id);
+        const { error } = await supabase
+          .from("kehadiran")
+          .delete()
+          .eq("id", cekAda.id);
 
-      if (error) {
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "delete",
-          kondisi: { id: cekAda.id },
-        });
-      }
-    }
-  } else {
-    const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
-    if (cekAda) {
-      if (cekAda.status === statusBaru) return;
-
-      setDataKehadiran(
-        dataKehadiran.map((k) =>
-          k.id === cekAda.id ? { ...k, status: statusBaru } : k
-        )
-      );
-
-      if (!navigator.onLine) {
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "update",
-          payload: { status: statusBaru },
-          kondisi: { id: cekAda.id },
-        });
-        return;
-      }
-
-      const { error } = await supabase
-        .from("kehadiran")
-        .update({ status: statusBaru })
-        .eq("id", cekAda.id);
-
-      if (error) {
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "update",
-          payload: { status: statusBaru },
-          kondisi: { id: cekAda.id },
-        });
+        if (error) {
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "delete",
+            kondisi: { id: cekAda.id },
+          });
+        }
       }
     } else {
-      const payloadBaru = {
-        siswa_id: siswaId,
-        tanggal: kodePertemuan,
-        status: statusBaru,
-        id_plotting: idPlottingAktif,
-      };
+      const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
+      if (cekAda) {
+        if (cekAda.status === statusBaru) return;
 
-      if (!navigator.onLine) {
-        setDataKehadiran([
-          ...dataKehadiran,
-          {
-            id: Date.now(),
-            siswaId,
-            tanggal: kodePertemuan,
-            status: statusBaru,
-            idPlotting: idPlottingAktif,
-          },
-        ]);
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "insert",
-          payload: payloadBaru,
-        });
-        return;
-      }
+        setDataKehadiran(
+          dataKehadiran.map((k) =>
+            k.id === cekAda.id ? { ...k, status: statusBaru } : k
+          )
+        );
 
-      const { data, error } = await supabase
-        .from("kehadiran")
-        .insert([payloadBaru])
-        .select()
-        .single();
+        if (!navigator.onLine) {
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "update",
+            payload: { status: statusBaru },
+            kondisi: { id: cekAda.id },
+          });
+          return;
+        }
 
-      if (error) {
-        setDataKehadiran([
-          ...dataKehadiran,
-          {
-            id: Date.now(),
-            siswaId,
-            tanggal: kodePertemuan,
-            status: statusBaru,
-            idPlotting: idPlottingAktif,
-          },
-        ]);
-        tambahAntreanOffline({
-          tabel: "kehadiran",
-          aksi: "insert",
-          payload: payloadBaru,
-        });
-        return;
-      }
+        const { error } = await supabase
+          .from("kehadiran")
+          .update({ status: statusBaru })
+          .eq("id", cekAda.id);
 
-      if (data) {
-        setDataKehadiran([
-          ...dataKehadiran,
-          {
-            id: data.id,
-            siswaId,
-            tanggal: kodePertemuan,
-            status: statusBaru,
-            idPlotting: idPlottingAktif,
-          },
-        ]);
+        if (error) {
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "update",
+            payload: { status: statusBaru },
+            kondisi: { id: cekAda.id },
+          });
+        }
+      } else {
+        const payloadBaru = {
+          siswa_id: siswaId,
+          tanggal: kodePertemuan,
+          status: statusBaru,
+          id_plotting: idPlottingAktif,
+        };
+
+        if (!navigator.onLine) {
+          setDataKehadiran([
+            ...dataKehadiran,
+            {
+              id: Date.now(),
+              siswaId,
+              tanggal: kodePertemuan,
+              status: statusBaru,
+              idPlotting: idPlottingAktif,
+            },
+          ]);
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "insert",
+            payload: payloadBaru,
+          });
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from("kehadiran")
+          .insert([payloadBaru])
+          .select()
+          .single();
+
+        if (error) {
+          setDataKehadiran([
+            ...dataKehadiran,
+            {
+              id: Date.now(),
+              siswaId,
+              tanggal: kodePertemuan,
+              status: statusBaru,
+              idPlotting: idPlottingAktif,
+            },
+          ]);
+          tambahAntreanOffline({
+            tabel: "kehadiran",
+            aksi: "insert",
+            payload: payloadBaru,
+          });
+          return;
+        }
+
+        if (data) {
+          setDataKehadiran([
+            ...dataKehadiran,
+            {
+              id: data.id,
+              siswaId,
+              tanggal: kodePertemuan,
+              status: statusBaru,
+              idPlotting: idPlottingAktif,
+            },
+          ]);
+        }
       }
     }
-  }
-};
+  };
 
 
 
@@ -493,7 +493,7 @@ export default function TabKehadiranNilai({
     XLSX.writeFile(wb, `Daftar_Hadir_${namaMapelHeader}_${kelasHeader}.xlsx`);
   };
 
-    if (!idPlottingAktif) {
+  if (!idPlottingAktif) {
     return (
       <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-6 text-center shadow-sm">
         <p className="font-semibold text-sm mb-1">
@@ -536,8 +536,8 @@ export default function TabKehadiranNilai({
             </button>
           </div>
         </div>
-        
-                {/* Kotak Pencarian Nama Siswa */}
+
+        {/* Kotak Pencarian Nama Siswa */}
         <div className="px-4 py-2.5 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="relative w-full sm:w-72">
             <input
@@ -688,7 +688,7 @@ export default function TabKehadiranNilai({
                     >
                       {s.nama}
                     </td>
-                                        {DAFTAR_PERTEMUAN.map((pertemuan) => {
+                    {DAFTAR_PERTEMUAN.map((pertemuan) => {
                       const kodePertemuan = formatKodePertemuan(pertemuan);
                       const found = absenSiswaIni.find(
                         (k) => k.tanggal === kodePertemuan
@@ -699,12 +699,12 @@ export default function TabKehadiranNilai({
                         kode === "H"
                           ? "bg-emerald-100 text-emerald-800 font-bold"
                           : kode === "S"
-                          ? "bg-amber-100 text-amber-800 font-bold"
-                          : kode === "I"
-                          ? "bg-blue-100 text-blue-800 font-bold"
-                          : kode === "A"
-                          ? "bg-red-100 text-red-800 font-bold"
-                          : "bg-transparent text-slate-700 hover:bg-slate-100";
+                            ? "bg-amber-100 text-amber-800 font-bold"
+                            : kode === "I"
+                              ? "bg-blue-100 text-blue-800 font-bold"
+                              : kode === "A"
+                                ? "bg-red-100 text-red-800 font-bold"
+                                : "bg-transparent text-slate-700 hover:bg-slate-100";
 
                       return (
                         <td
@@ -757,7 +757,7 @@ export default function TabKehadiranNilai({
     );
   }
 
-      const jumlahTanggalTerisi = DAFTAR_PERTEMUAN.filter(
+  const jumlahTanggalTerisi = DAFTAR_PERTEMUAN.filter(
     (p) => (tanggalPertemuan[p] || "").trim().length > 0
   ).length;
 
@@ -767,7 +767,7 @@ export default function TabKehadiranNilai({
     Number(bobot.uts) +
     Number(bobot.uas);
 
-   const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
+  const rekapNilaiSiswa = siswaTerfilter.map((siswa) => {
     // 1. Ambil daftar nomor tugas yang valid & aktif pada mapel ini (nomorTugas)
     const nomorTugasValid = new Set(
       tugasSesuaiMapel.map((t) => Number(t.nomorTugas))
@@ -812,9 +812,9 @@ export default function TabKehadiranNilai({
     const nilaiKehadiran =
       jumlahTanggalTerisi > 0
         ? Math.min(
-            100,
-            Math.round((jmlHadir / jumlahTanggalTerisi) * 100 * 10) / 10
-          )
+          100,
+          Math.round((jmlHadir / jumlahTanggalTerisi) * 100 * 10) / 10
+        )
         : 0;
 
     const utsStr = nilaiUjian[siswa.id]?.uts ?? "";
@@ -834,7 +834,7 @@ export default function TabKehadiranNilai({
       ? kktp.labelKetercapaian
       : `Belum ${kktp.labelKetercapaian}`;
 
-       return {
+    return {
       ...siswa,
       jumlahTuntas,
       totalTugas,
@@ -851,7 +851,7 @@ export default function TabKehadiranNilai({
     };
   });
 
-          const handleExportNilai = () => {
+  const handleExportNilai = () => {
     const dataExcel = rekapNilaiSiswa.map((r, i) => ({
       No: i + 1,
       NISN: r.nisn,
@@ -952,11 +952,10 @@ export default function TabKehadiranNilai({
             <span>%</span>
           </label>
           <span
-            className={`ml-auto px-2.5 py-1 rounded font-semibold ${
-              totalBobot === 100
+            className={`ml-auto px-2.5 py-1 rounded font-semibold ${totalBobot === 100
                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                 : "bg-rose-50 text-rose-700 border border-rose-200"
-            }`}
+              }`}
           >
             Total Bobot: {totalBobot}% {totalBobot !== 100 && "(Harus 100%)"}
           </span>
@@ -1021,32 +1020,32 @@ export default function TabKehadiranNilai({
         </div>
       </div>
 
-        {/* Kotak Pencarian Nama Siswa */}
-        <div className="px-4 py-2.5 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="relative w-full sm:w-72">
-            <input
-              type="text"
-              value={cariSiswa}
-              onChange={(e) => setCariSiswa(e.target.value)}
-              placeholder="Cari nama atau NISN siswa..."
-              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            {cariSiswa && (
-              <button
-                type="button"
-                onClick={() => setCariSiswa("")}
-                title="Hapus pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-          <span className="text-[11px] text-slate-500">
-            Menampilkan <b>{siswaTerfilter.length}</b> siswa
-          </span>
+      {/* Kotak Pencarian Nama Siswa */}
+      <div className="px-4 py-2.5 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="relative w-full sm:w-72">
+          <input
+            type="text"
+            value={cariSiswa}
+            onChange={(e) => setCariSiswa(e.target.value)}
+            placeholder="Cari nama atau NISN siswa..."
+            className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {cariSiswa && (
+            <button
+              type="button"
+              onClick={() => setCariSiswa("")}
+              title="Hapus pencarian"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+            >
+              ✕
+            </button>
+          )}
         </div>
-             
+        <span className="text-[11px] text-slate-500">
+          Menampilkan <b>{siswaTerfilter.length}</b> siswa
+        </span>
+      </div>
+
       <div className="overflow-x-auto relative rounded-b-xl">
         <table className="min-w-max w-full text-xs sm:text-sm text-left">
           <thead className="bg-slate-50 border-b text-slate-600">
@@ -1068,7 +1067,7 @@ export default function TabKehadiranNilai({
                   ({bobot.tugas}%)
                 </span>
               </th>
-                            <th className="p-3 text-center w-24">
+              <th className="p-3 text-center w-24">
                 UTS
                 <span className="block text-[10px] font-normal text-slate-400">
                   ({bobot.uts}%)
@@ -1081,15 +1080,15 @@ export default function TabKehadiranNilai({
                 </span>
               </th>
               <th className="p-3 text-center bg-emerald-50/60 text-emerald-900">
-                            <th className="p-3 text-center bg-emerald-50/60 text-emerald-900">
-                Predikat
+                Nilai Akhir (Angka)
               </th>
-
-                Skor Akhir
+              <th className="p-3 text-center bg-emerald-50/60 text-indigo-900">
+                Nilai Akhir (Huruf)
               </th>
               <th className="p-3 text-center">Keterangan</th>
             </tr>
           </thead>
+
           <tbody className="divide-y">
             {rekapNilaiSiswa.map((r, idx) => (
               <tr key={r.id} className="group bg-white hover:bg-slate-50">
@@ -1148,17 +1147,16 @@ export default function TabKehadiranNilai({
                 <td className="p-3 text-center font-bold text-emerald-800 bg-emerald-50/40">
                   {r.skorAkhir}
                 </td>
-                                <td className="p-3 text-center font-bold text-indigo-700 bg-emerald-50/40">
+                <td className="p-3 text-center font-bold text-indigo-700 bg-emerald-50/40">
                   {hitungPredikatNilai(r.skorAkhir)}
                 </td>
 
                 <td className="p-3 text-center">
                   <span
-                    className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${
-                      r.isTercapai
+                    className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${r.isTercapai
                         ? "bg-emerald-100 text-emerald-800"
                         : "bg-rose-100 text-rose-800"
-                    }`}
+                      }`}
                   >
                     {r.statusKktp}
                   </span>

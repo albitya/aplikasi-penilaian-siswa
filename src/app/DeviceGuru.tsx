@@ -108,8 +108,8 @@ export default function DeviceGuru({
   const [nilaiHurufInput, setNilaiHurufInput] = useState("A");
   const [nilaiAngkaInput, setNilaiAngkaInput] = useState<number>(90);
   const [catatanInput, setCatatanInput] = useState("");
-         // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
-        const loadDataAkademik = async (
+  // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
+  const loadDataAkademik = async (
     idTpTarget?: string,
     targetGuruId: string = guruDipantauId
   ) => {
@@ -141,7 +141,7 @@ export default function DeviceGuru({
             );
           }
         }
-      } catch {}
+      } catch { }
     }
 
     if (typeof window !== "undefined" && !navigator.onLine) {
@@ -214,9 +214,9 @@ export default function DeviceGuru({
                 listTp: dataTp,
                 listPlotting: plotFinal,
                 daftarSemuaGuru: listGuruTerbaru,
-                          })
-          );
-          } catch {}
+              })
+            );
+          } catch { }
         }
       }
     } catch {
@@ -276,126 +276,126 @@ export default function DeviceGuru({
   );
 
   // === STATE & LOGIKA TAB HISTORI RESPONSI ===
-const [selectedLogIds, setSelectedLogIds] = useState<number[]>([]);
-const [filterLogSearch, setFilterLogSearch] = useState("");
-const [filterLogTugas, setFilterLogTugas] = useState("SEMUA");
-const [filterLogStatus, setFilterLogStatus] = useState("SEMUA");
-const [pageLogHistori, setPageLogHistori] = useState(1);
-const [isDeletingLog, setIsDeletingLog] = useState(false);
+  const [selectedLogIds, setSelectedLogIds] = useState<number[]>([]);
+  const [filterLogSearch, setFilterLogSearch] = useState("");
+  const [filterLogTugas, setFilterLogTugas] = useState("SEMUA");
+  const [filterLogStatus, setFilterLogStatus] = useState("SEMUA");
+  const [pageLogHistori, setPageLogHistori] = useState(1);
+  const [isDeletingLog, setIsDeletingLog] = useState(false);
 
-const LOG_PER_PAGE = 10;
+  const LOG_PER_PAGE = 10;
 
-// 1. Ambil semua log yang sudah direspon sesuai filter mapel/kelas aktif
-const semuaLogHistori = asistensiTerfilterMapel.filter(
-  (d) => d.responGuru === "Sudah Direspon"
-);
-
-// 2. Daftar pilihan tugas unik untuk dropdown filter
-const opsiFilterTugasLog = Array.from(
-  new Set(semuaLogHistori.map((d) => `Tugas ${d.tugasKe}: ${d.materi}`))
-);
-
-// 3. Terapkan pencarian nama/catatan, filter tugas, dan filter keputusan
-const logHistoriTerfilter = semuaLogHistori.filter((item) => {
-  const cocokCari =
-    item.namaSiswa?.toLowerCase().includes(filterLogSearch.toLowerCase()) ||
-    item.catatanGuru?.toLowerCase().includes(filterLogSearch.toLowerCase());
-  const labelTugas = `Tugas ${item.tugasKe}: ${item.materi}`;
-  const cocokTugas = filterLogTugas === "SEMUA" || labelTugas === filterLogTugas;
-  const cocokStatus =
-    filterLogStatus === "SEMUA" || item.status === filterLogStatus;
-  return cocokCari && cocokTugas && cocokStatus;
-});
-
-// 4. Hitung paginasi (10 log per halaman)
-const totalHalamanLog = Math.max(
-  1,
-  Math.ceil(logHistoriTerfilter.length / LOG_PER_PAGE)
-);
-const halamanLogAktif = Math.min(pageLogHistori, totalHalamanLog);
-const indexAwalLog = (halamanLogAktif - 1) * LOG_PER_PAGE;
-const logHistoriTampil = logHistoriTerfilter.slice(
-  indexAwalLog,
-  indexAwalLog + LOG_PER_PAGE
-);
-
-// 5. Cek apakah semua baris di halaman aktif sedang tercentang
-const semuaDiHalamanTercentang =
-  logHistoriTampil.length > 0 &&
-  logHistoriTampil.every((item) => selectedLogIds.includes(item.id));
-
-const togglePilihSatuLog = (id: number) => {
-  setSelectedLogIds((prev) =>
-    prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+  // 1. Ambil semua log yang sudah direspon sesuai filter mapel/kelas aktif
+  const semuaLogHistori = asistensiTerfilterMapel.filter(
+    (d) => d.responGuru === "Sudah Direspon"
   );
-};
 
-const togglePilihSemuaHalaman = () => {
-  const idsHalamanIni = logHistoriTampil.map((item) => item.id);
-  if (semuaDiHalamanTercentang) {
+  // 2. Daftar pilihan tugas unik untuk dropdown filter
+  const opsiFilterTugasLog = Array.from(
+    new Set(semuaLogHistori.map((d) => `Tugas ${d.tugasKe}: ${d.materi}`))
+  );
+
+  // 3. Terapkan pencarian nama/catatan, filter tugas, dan filter keputusan
+  const logHistoriTerfilter = semuaLogHistori.filter((item) => {
+    const cocokCari =
+      item.namaSiswa?.toLowerCase().includes(filterLogSearch.toLowerCase()) ||
+      item.catatanGuru?.toLowerCase().includes(filterLogSearch.toLowerCase());
+    const labelTugas = `Tugas ${item.tugasKe}: ${item.materi}`;
+    const cocokTugas = filterLogTugas === "SEMUA" || labelTugas === filterLogTugas;
+    const cocokStatus =
+      filterLogStatus === "SEMUA" || item.status === filterLogStatus;
+    return cocokCari && cocokTugas && cocokStatus;
+  });
+
+  // 4. Hitung paginasi (10 log per halaman)
+  const totalHalamanLog = Math.max(
+    1,
+    Math.ceil(logHistoriTerfilter.length / LOG_PER_PAGE)
+  );
+  const halamanLogAktif = Math.min(pageLogHistori, totalHalamanLog);
+  const indexAwalLog = (halamanLogAktif - 1) * LOG_PER_PAGE;
+  const logHistoriTampil = logHistoriTerfilter.slice(
+    indexAwalLog,
+    indexAwalLog + LOG_PER_PAGE
+  );
+
+  // 5. Cek apakah semua baris di halaman aktif sedang tercentang
+  const semuaDiHalamanTercentang =
+    logHistoriTampil.length > 0 &&
+    logHistoriTampil.every((item) => selectedLogIds.includes(item.id));
+
+  const togglePilihSatuLog = (id: number) => {
     setSelectedLogIds((prev) =>
-      prev.filter((id) => !idsHalamanIni.includes(id))
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  } else {
-    setSelectedLogIds((prev) => Array.from(new Set([...prev, ...idsHalamanIni])));
-  }
-};
+  };
 
-// 6. Hapus log yang dicentang
-const handleHapusLogTerpilih = async () => {
-  if (selectedLogIds.length === 0) return;
-  const konfirmasi = window.confirm(
-    `Yakin ingin menghapus ${selectedLogIds.length} log responsi yang dicentang? Tindakan ini tidak dapat dibatalkan.`
-  );
-  if (!konfirmasi) return;
+  const togglePilihSemuaHalaman = () => {
+    const idsHalamanIni = logHistoriTampil.map((item) => item.id);
+    if (semuaDiHalamanTercentang) {
+      setSelectedLogIds((prev) =>
+        prev.filter((id) => !idsHalamanIni.includes(id))
+      );
+    } else {
+      setSelectedLogIds((prev) => Array.from(new Set([...prev, ...idsHalamanIni])));
+    }
+  };
 
-  setIsDeletingLog(true);
-  try {
-    const { error } = await supabase
-      .from("log_asistensi")
-      .delete()
-      .in("id", selectedLogIds);
+  // 6. Hapus log yang dicentang
+  const handleHapusLogTerpilih = async () => {
+    if (selectedLogIds.length === 0) return;
+    const konfirmasi = window.confirm(
+      `Yakin ingin menghapus ${selectedLogIds.length} log responsi yang dicentang? Tindakan ini tidak dapat dibatalkan.`
+    );
+    if (!konfirmasi) return;
 
-    if (error) throw error;
+    setIsDeletingLog(true);
+    try {
+      const { error } = await supabase
+        .from("log_asistensi")
+        .delete()
+        .in("id", selectedLogIds);
 
-    setSelectedLogIds([]);
-    alert("Log terpilih berhasil dihapus.");
-    // Panggil fungsi refresh data Anda di sini (misal: fetchAsistensi() atau window.location.reload())
-  } catch (err: any) {
-    alert("Gagal menghapus log: " + err.message);
-  } finally {
-    setIsDeletingLog(false);
-  }
-};
+      if (error) throw error;
 
-// 7. Reset semua log pada filter aktif
-const handleResetSemuaLog = async () => {
-  if (semuaLogHistori.length === 0) return;
-  const konfirmasi = window.confirm(
-    `PERINGATAN: Anda akan menghapus SELURUH (${semuaLogHistori.length}) riwayat log responsi pada mata pelajaran/kelas ini.\n\nLanjutkan reset log?`
-  );
-  if (!konfirmasi) return;
+      setSelectedLogIds([]);
+      alert("Log terpilih berhasil dihapus.");
+      // Panggil fungsi refresh data Anda di sini (misal: fetchAsistensi() atau window.location.reload())
+    } catch (err: any) {
+      alert("Gagal menghapus log: " + err.message);
+    } finally {
+      setIsDeletingLog(false);
+    }
+  };
 
-  setIsDeletingLog(true);
-  try {
-    const semuaIds = semuaLogHistori.map((item) => item.id);
-    const { error } = await supabase
-      .from("log_asistensi")
-      .delete()
-      .in("id", semuaIds);
+  // 7. Reset semua log pada filter aktif
+  const handleResetSemuaLog = async () => {
+    if (semuaLogHistori.length === 0) return;
+    const konfirmasi = window.confirm(
+      `PERINGATAN: Anda akan menghapus SELURUH (${semuaLogHistori.length}) riwayat log responsi pada mata pelajaran/kelas ini.\n\nLanjutkan reset log?`
+    );
+    if (!konfirmasi) return;
 
-    if (error) throw error;
+    setIsDeletingLog(true);
+    try {
+      const semuaIds = semuaLogHistori.map((item) => item.id);
+      const { error } = await supabase
+        .from("log_asistensi")
+        .delete()
+        .in("id", semuaIds);
 
-    setSelectedLogIds([]);
-    setPageLogHistori(1);
-    alert("Seluruh log responsi berhasil di-reset.");
-    // Panggil fungsi refresh data Anda di sini
-  } catch (err: any) {
-    alert("Gagal mereset log: " + err.message);
-  } finally {
-    setIsDeletingLog(false);
-  }
-};
+      if (error) throw error;
+
+      setSelectedLogIds([]);
+      setPageLogHistori(1);
+      alert("Seluruh log responsi berhasil di-reset.");
+      // Panggil fungsi refresh data Anda di sini
+    } catch (err: any) {
+      alert("Gagal mereset log: " + err.message);
+    } finally {
+      setIsDeletingLog(false);
+    }
+  };
 
   // Objek plotting aktif (jika Mapel & Kelas spesifik sudah dipilih)
   const plottingAktifSaatIni = listPlotting.find(
@@ -432,106 +432,106 @@ const handleResetSemuaLog = async () => {
     setNilaiAngkaInput(KONVERSI_NILAI[hurufBaru] || 90);
   };
 
-    const handleTambahSiswa = async (e: React.FormEvent) => {
-  e.preventDefault();
-  if (!namaSiswaBaru.trim()) return;
+  const handleTambahSiswa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!namaSiswaBaru.trim()) return;
 
-  const nisnClean = nisnBaru.trim();
-  const namaClean = namaSiswaBaru.trim();
-  const kelasClean = kelasSiswaBaru.trim();
+    const nisnClean = nisnBaru.trim();
+    const namaClean = namaSiswaBaru.trim();
+    const kelasClean = kelasSiswaBaru.trim();
 
-  // Wajib sertakan sekolah_id agar terbaca oleh query halaman guru
-  const payloadSiswa: Record<string, any> = {
-    nisn: nisnClean,
-    nama: namaClean,
-    kelas: kelasClean,
-  };
-  if (guruAktif.sekolah_id) {
-    payloadSiswa.sekolah_id = guruAktif.sekolah_id;
-  }
-
-  // 1. JIKA SEDANG OFFLINE: Masukkan ke antrean offlineSync.ts
-  if (!navigator.onLine) {
-    tambahAntreanOffline({
-      tabel: "siswa",
-      aksi: "upsert",
-      payload: [payloadSiswa],
-      opsi: { onConflict: "nisn" },
-    });
-
-    tambahAntreanOffline({
-      tabel: "master_siswa",
-      aksi: "upsert",
-      payload: [{ nisn: nisnClean, nama_siswa: namaClean }],
-      opsi: { onConflict: "nisn" },
-    });
-
-    if (tpTerpilih) {
-      tambahAntreanOffline({
-        tabel: "rombel_siswa",
-        aksi: "upsert",
-        payload: [
-          { nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean },
-        ],
-        opsi: { onConflict: "nisn,id_tp" },
-      });
+    // Wajib sertakan sekolah_id agar terbaca oleh query halaman guru
+    const payloadSiswa: Record<string, any> = {
+      nisn: nisnClean,
+      nama: namaClean,
+      kelas: kelasClean,
+    };
+    if (guruAktif.sekolah_id) {
+      payloadSiswa.sekolah_id = guruAktif.sekolah_id;
     }
 
-    const siswaSementara = {
-      id: `temp-${Date.now()}`,
-      ...payloadSiswa,
-    };
-    setDaftarSiswa([...daftarSiswa, siswaSementara as any]);
-    setFilterKelasDb(kelasClean);
-    setHalamanSiswa(1);
-    setNamaSiswaBaru("");
-    setNisnBaru("");
-    setKelasSiswaBaru("");
-    alert("Offline: Data siswa masuk antrean dan akan otomatis terkirim saat online.");
-    return;
-  }
+    // 1. JIKA SEDANG OFFLINE: Masukkan ke antrean offlineSync.ts
+    if (!navigator.onLine) {
+      tambahAntreanOffline({
+        tabel: "siswa",
+        aksi: "upsert",
+        payload: [payloadSiswa],
+        opsi: { onConflict: "nisn" },
+      });
 
-  // 2. JIKA SEDANG ONLINE: Simpan langsung ke Supabase beserta sekolah_id
-  const { data, error } = await supabase
-    .from("siswa")
-    .upsert([payloadSiswa], { onConflict: "nisn" })
-    .select();
+      tambahAntreanOffline({
+        tabel: "master_siswa",
+        aksi: "upsert",
+        payload: [{ nisn: nisnClean, nama_siswa: namaClean }],
+        opsi: { onConflict: "nisn" },
+      });
 
-  if (error) {
-    alert("Gagal menyimpan siswa: " + error.message);
-    return;
-  }
+      if (tpTerpilih) {
+        tambahAntreanOffline({
+          tabel: "rombel_siswa",
+          aksi: "upsert",
+          payload: [
+            { nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean },
+          ],
+          opsi: { onConflict: "nisn,id_tp" },
+        });
+      }
 
-  await supabase
-    .from("master_siswa")
-    .upsert([{ nisn: nisnClean, nama_siswa: namaClean }], {
-      onConflict: "nisn",
-    });
+      const siswaSementara = {
+        id: `temp-${Date.now()}`,
+        ...payloadSiswa,
+      };
+      setDaftarSiswa([...daftarSiswa, siswaSementara as any]);
+      setFilterKelasDb(kelasClean);
+      setHalamanSiswa(1);
+      setNamaSiswaBaru("");
+      setNisnBaru("");
+      setKelasSiswaBaru("");
+      alert("Offline: Data siswa masuk antrean dan akan otomatis terkirim saat online.");
+      return;
+    }
 
-  if (tpTerpilih) {
+    // 2. JIKA SEDANG ONLINE: Simpan langsung ke Supabase beserta sekolah_id
+    const { data, error } = await supabase
+      .from("siswa")
+      .upsert([payloadSiswa], { onConflict: "nisn" })
+      .select();
+
+    if (error) {
+      alert("Gagal menyimpan siswa: " + error.message);
+      return;
+    }
+
     await supabase
-      .from("rombel_siswa")
-      .upsert(
-        [{ nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean }],
-        { onConflict: "nisn,id_tp" }
-      );
-  }
+      .from("master_siswa")
+      .upsert([{ nisn: nisnClean, nama_siswa: namaClean }], {
+        onConflict: "nisn",
+      });
 
-  if (data && data.length > 0) {
-    setDaftarSiswa((prev) => {
-      const sudahAda = prev.some((s) => s.nisn === nisnClean);
-      return sudahAda
-        ? prev.map((s) => (s.nisn === nisnClean ? data[0] : s))
-        : [...prev, data[0]];
-    });
-    setFilterKelasDb(kelasClean);
-    setHalamanSiswa(1);
-    setNamaSiswaBaru("");
-    setNisnBaru("");
-    setKelasSiswaBaru("");
-    alert("Data siswa berhasil disimpan ke database!");
-  }
-};
+    if (tpTerpilih) {
+      await supabase
+        .from("rombel_siswa")
+        .upsert(
+          [{ nisn: nisnClean, id_tp: tpTerpilih.id, nama_kelas: kelasClean }],
+          { onConflict: "nisn,id_tp" }
+        );
+    }
+
+    if (data && data.length > 0) {
+      setDaftarSiswa((prev) => {
+        const sudahAda = prev.some((s) => s.nisn === nisnClean);
+        return sudahAda
+          ? prev.map((s) => (s.nisn === nisnClean ? data[0] : s))
+          : [...prev, data[0]];
+      });
+      setFilterKelasDb(kelasClean);
+      setHalamanSiswa(1);
+      setNamaSiswaBaru("");
+      setNisnBaru("");
+      setKelasSiswaBaru("");
+      alert("Data siswa berhasil disimpan ke database!");
+    }
+  };
 
 
   const handleDownloadTemplate = () => {
@@ -606,7 +606,7 @@ const handleResetSemuaLog = async () => {
     reader.readAsBinaryString(file);
   };
 
-    // Hapus 1 siswa berdasarkan ID & NISN
+  // Hapus 1 siswa berdasarkan ID & NISN
   const handleHapusSiswa = async (siswa: Siswa) => {
     if (!confirm(`Yakin ingin menghapus siswa "${siswa.nama}" (${siswa.nisn})?`))
       return;
@@ -664,7 +664,7 @@ const handleResetSemuaLog = async () => {
     alert("Data siswa berhasil dihapus!");
   };
 
-        const handleTambahTugas = async (e: React.FormEvent) => {
+  const handleTambahTugas = async (e: React.FormEvent) => {
     e.preventDefault();
     const nomorAngka = Number(nomorTugasBaru);
     if (!nomorAngka || nomorAngka < 1 || !materiTugasBaru.trim()) return;
@@ -725,8 +725,8 @@ const handleResetSemuaLog = async () => {
     const { error } = tugasTarget.id
       ? await query.eq("id", tugasTarget.id)
       : await query
-          .eq("nomor_tugas", tugasTarget.nomorTugas)
-          .eq("id_plotting", tugasTarget.idPlotting || "");
+        .eq("nomor_tugas", tugasTarget.nomorTugas)
+        .eq("id_plotting", tugasTarget.idPlotting || "");
 
     if (error) {
       alert("Gagal mengubah penugasan: " + error.message);
@@ -753,8 +753,8 @@ const handleResetSemuaLog = async () => {
     const { error } = tugasTarget.id
       ? await query.eq("id", tugasTarget.id)
       : await query
-          .eq("nomor_tugas", tugasTarget.nomorTugas)
-          .eq("id_plotting", tugasTarget.idPlotting || "");
+        .eq("nomor_tugas", tugasTarget.nomorTugas)
+        .eq("id_plotting", tugasTarget.idPlotting || "");
 
     if (error) {
       alert("Gagal menghapus penugasan: " + error.message);
@@ -769,8 +769,8 @@ const handleResetSemuaLog = async () => {
       )
     );
   };
-  
-    const [intervalHeader, setIntervalHeader] = useState({
+
+  const [intervalHeader, setIntervalHeader] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
@@ -786,60 +786,60 @@ const handleResetSemuaLog = async () => {
   }, [tpTerpilih]);
 
   const handleSimpanIntervalHeader = async () => {
-  if (!tpTerpilih?.id) {
-    alert("Pilih Tahun Pelajaran terlebih dahulu.");
-    return;
-  }
-  for (const h of ["A", "B", "C", "D"] as const) {
-    if (intervalHeader[h].min > intervalHeader[h].max) {
-      alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
+    if (!tpTerpilih?.id) {
+      alert("Pilih Tahun Pelajaran terlebih dahulu.");
       return;
     }
-  }
+    for (const h of ["A", "B", "C", "D"] as const) {
+      if (intervalHeader[h].min > intervalHeader[h].max) {
+        alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
+        return;
+      }
+    }
 
-  // Perbarui state lokal seketika agar langsung berefek di tabel nilai
-  setTpTerpilih((prev: any) =>
-    prev ? { ...prev, interval_predikat: intervalHeader } : prev
-  );
-
-  if (!navigator.onLine) {
-    tambahAntreanOffline({
-      tabel: "tahun_pelajaran",
-      aksi: "update",
-      payload: { interval_predikat: intervalHeader },
-      kondisi: { id: tpTerpilih.id },
-    });
-    alert(
-      "Mode Offline: Perubahan Interval Predikat disimpan sementara di laptop dan akan terkirim otomatis saat online!"
+    // Perbarui state lokal seketika agar langsung berefek di tabel nilai
+    setTpTerpilih((prev: any) =>
+      prev ? { ...prev, interval_predikat: intervalHeader } : prev
     );
-    return;
-  }
 
-  setSimpanIntervalLoading(true);
-  const { error } = await supabase
-    .from("tahun_pelajaran")
-    .update({ interval_predikat: intervalHeader })
-    .eq("id", tpTerpilih.id);
+    if (!navigator.onLine) {
+      tambahAntreanOffline({
+        tabel: "tahun_pelajaran",
+        aksi: "update",
+        payload: { interval_predikat: intervalHeader },
+        kondisi: { id: tpTerpilih.id },
+      });
+      alert(
+        "Mode Offline: Perubahan Interval Predikat disimpan sementara di laptop dan akan terkirim otomatis saat online!"
+      );
+      return;
+    }
 
-  if (error) {
-    tambahAntreanOffline({
-      tabel: "tahun_pelajaran",
-      aksi: "update",
-      payload: { interval_predikat: intervalHeader },
-      kondisi: { id: tpTerpilih.id },
-    });
-    alert(
-      "Koneksi terganggu: Perubahan Interval Predikat disimpan di antrean laptop dan akan terkirim otomatis saat sinyal pulih."
-    );
-  } else {
-    await loadDataAkademik(tpTerpilih.id);
-    alert("Interval Predikat Nilai berhasil disimpan!");
-  }
-  setSimpanIntervalLoading(false);
-};
+    setSimpanIntervalLoading(true);
+    const { error } = await supabase
+      .from("tahun_pelajaran")
+      .update({ interval_predikat: intervalHeader })
+      .eq("id", tpTerpilih.id);
+
+    if (error) {
+      tambahAntreanOffline({
+        tabel: "tahun_pelajaran",
+        aksi: "update",
+        payload: { interval_predikat: intervalHeader },
+        kondisi: { id: tpTerpilih.id },
+      });
+      alert(
+        "Koneksi terganggu: Perubahan Interval Predikat disimpan di antrean laptop dan akan terkirim otomatis saat sinyal pulih."
+      );
+    } else {
+      await loadDataAkademik(tpTerpilih.id);
+      alert("Interval Predikat Nilai berhasil disimpan!");
+    }
+    setSimpanIntervalLoading(false);
+  };
 
 
-    const [isOnline, setIsOnline] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
   const [jumlahAntrean, setJumlahAntrean] = useState(0);
   const [sedangSinkron, setSedangSinkron] = useState(false);
 
@@ -892,7 +892,7 @@ const handleResetSemuaLog = async () => {
     };
   }, []);
 
-      return (
+  return (
     <div className="space-y-6">
       {/* HEADER APLIKASI */}
       <header className="bg-white p-4 sm:px-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -921,11 +921,10 @@ const handleResetSemuaLog = async () => {
 
       {(!isOnline || jumlahAntrean > 0 || sedangSinkron) && (
         <div
-          className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
-            !isOnline
-              ? "bg-amber-50 border-amber-300 text-amber-900"
-              : "bg-blue-50 border-blue-300 text-blue-900"
-          }`}
+          className={`px-4 py-2.5 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${!isOnline
+            ? "bg-amber-50 border-amber-300 text-amber-900"
+            : "bg-blue-50 border-blue-300 text-blue-900"
+            }`}
         >
           <div>
             {!isOnline ? (
@@ -955,7 +954,7 @@ const handleResetSemuaLog = async () => {
         </div>
       )}
 
-            {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
+      {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {guruAktif.is_admin && (
@@ -1140,9 +1139,9 @@ const handleResetSemuaLog = async () => {
             )}
           </div>
         )}
-      </div>    
-      
-                  {/* IDENTITAS GURU AKTIF (TAMPIL DI SEMUA TAB) */}
+      </div>
+
+      {/* IDENTITAS GURU AKTIF (TAMPIL DI SEMUA TAB) */}
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
@@ -1161,7 +1160,7 @@ const handleResetSemuaLog = async () => {
               </span>
               <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 {(guruAktif as { is_admin?: boolean; role?: string }).is_admin ||
-                (guruAktif as { role?: string }).role === "admin"
+                  (guruAktif as { role?: string }).role === "admin"
                   ? "Administrator"
                   : "Guru Pengampu"}
               </span>
@@ -1183,92 +1182,84 @@ const handleResetSemuaLog = async () => {
         </div>
       </div>
 
-            {/* NAVIGASI TAB UTAMA */}
+      {/* NAVIGASI TAB UTAMA */}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setTabGuru("siswa")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "siswa"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "siswa"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           Database Siswa
         </button>
         <button
           onClick={() => setTabGuru("kehadiran")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "kehadiran"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "kehadiran"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           Daftar Hadir
         </button>
         <button
           onClick={() => setTabGuru("penugasan")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "penugasan"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "penugasan"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           Daftar Penugasan
         </button>
-                <button
+        <button
           onClick={() => setTabGuru("pengajuan")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "pengajuan"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "pengajuan"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           Daftar Responsi (
           {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon").length})
         </button>
         <button
           onClick={() => setTabGuru("tuntas")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "tuntas"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "tuntas"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
-                    Daftar Ketuntasan
+          Daftar Ketuntasan
         </button>
         <button
           onClick={() => setTabGuru("histori_responsi")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "histori_responsi"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "histori_responsi"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           📜 Histori Responsi
         </button>
         <button
           onClick={() => setTabGuru("nilai_akhir")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "nilai_akhir"
-              ? "bg-emerald-600 text-white"
-              : "bg-white text-slate-700 border"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "nilai_akhir"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border"
+            }`}
         >
           Nilai Akhir
         </button>
         <button
           onClick={() => setTabGuru("akademik")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${
-            tabGuru === "akademik"
-              ? "bg-slate-800 text-white"
-              : "bg-white text-slate-700 border border-slate-300"
-          }`}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "akademik"
+            ? "bg-slate-800 text-white"
+            : "bg-white text-slate-700 border border-slate-300"
+            }`}
         >
           ⚙ Pengaturan Akademik
         </button>
       </div>
 
-            {tabGuru === "akademik" && (
+      {tabGuru === "akademik" && (
         <TabPengaturanAkademik
           guruAktif={guruAktif}
           tpAktif={tpTerpilih}
@@ -1277,14 +1268,14 @@ const handleResetSemuaLog = async () => {
       )}
 
 
-                  {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
+      {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
         <TabKehadiranNilai
           mode={tabGuru}
           daftarSiswa={
             kelasPlottingTerpilih === "Semua"
               ? daftarSiswa.filter((s) =>
-                  listPlotting.some((p) => p.nama_kelas === s.kelas)
-                )
+                listPlotting.some((p) => p.nama_kelas === s.kelas)
+              )
               : daftarSiswa.filter((s) => s.kelas === kelasPlottingTerpilih)
           }
           daftarTugas={tugasTerfilterMapel}
@@ -1306,16 +1297,16 @@ const handleResetSemuaLog = async () => {
               Daftar Pengajuan Menunggu Respon
             </h2>
           </div>
-        <div className="divide-y">
-         {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon")
-           .length === 0 ? (
-           <p className="p-6 text-sm text-slate-500 text-center">
-             Tidak ada pengajuan baru yang menunggu respon.
-           </p>
-         ) : (
-           asistensiTerfilterMapel
-             .filter((d) => d.responGuru === "Menunggu Respon")
-             .map((item) => (
+          <div className="divide-y">
+            {asistensiTerfilterMapel.filter((d) => d.responGuru === "Menunggu Respon")
+              .length === 0 ? (
+              <p className="p-6 text-sm text-slate-500 text-center">
+                Tidak ada pengajuan baru yang menunggu respon.
+              </p>
+            ) : (
+              asistensiTerfilterMapel
+                .filter((d) => d.responGuru === "Menunggu Respon")
+                .map((item) => (
 
                   <div key={item.id} className="p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
@@ -1331,35 +1322,35 @@ const handleResetSemuaLog = async () => {
                       </div>
 
                       {/* TOMBOL LIHAT FILE / LINK TUGAS SISWA */}
-{(item.fileTugasUrl || item.linkTugasEksternal) && (
-  <div className="flex flex-wrap items-center gap-2 mt-2">
-    {item.fileTugasUrl && (
-      <a
-        href={item.fileTugasUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
-      >
-        <span>📄 Lihat / Unduh File</span>
-        {item.namaFileAsli && (
-          <span className="max-w-[140px] truncate text-[11px] font-normal text-indigo-600">
-            ({item.namaFileAsli})
-          </span>
-        )}
-      </a>
-    )}
-    {item.linkTugasEksternal && (
-      <a
-        href={item.linkTugasEksternal}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition"
-      >
-        <span>🔗 Buka Link Tugas</span>
-      </a>
-    )}
-  </div>
-)}
+                      {(item.fileTugasUrl || item.linkTugasEksternal) && (
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                          {item.fileTugasUrl && (
+                            <a
+                              href={item.fileTugasUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition"
+                            >
+                              <span>📄 Lihat / Unduh File</span>
+                              {item.namaFileAsli && (
+                                <span className="max-w-[140px] truncate text-[11px] font-normal text-indigo-600">
+                                  ({item.namaFileAsli})
+                                </span>
+                              )}
+                            </a>
+                          )}
+                          {item.linkTugasEksternal && (
+                            <a
+                              href={item.linkTugasEksternal}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 transition"
+                            >
+                              <span>🔗 Buka Link Tugas</span>
+                            </a>
+                          )}
+                        </div>
+                      )}
 
                       <button
                         onClick={() => {
@@ -1375,7 +1366,7 @@ const handleResetSemuaLog = async () => {
                       </button>
                     </div>
 
-                                        {editId === item.id && (
+                    {editId === item.id && (
                       <div className="bg-slate-50 p-4 rounded-lg border space-y-3 mt-2">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
@@ -1440,7 +1431,7 @@ const handleResetSemuaLog = async () => {
                           >
                             Batal
                           </button>
-                                                    <button
+                          <button
                             onClick={() => {
                               onSimpanValidasi(
                                 item.id,
@@ -1466,7 +1457,7 @@ const handleResetSemuaLog = async () => {
         </div>
       )}
 
-      
+
 
       {tabGuru === "tuntas" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -1540,7 +1531,7 @@ const handleResetSemuaLog = async () => {
                   <th className="p-3">Catatan</th>
                 </tr>
               </thead>
-                            <tbody className="divide-y">
+              <tbody className="divide-y">
                 {asistensiTerfilterMapel
                   .filter((d) => d.status === "Tuntas")
                   .filter(
@@ -1577,7 +1568,7 @@ const handleResetSemuaLog = async () => {
       )}
 
 
-            {tabGuru === "histori_responsi" && (
+      {tabGuru === "histori_responsi" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
           <div className="p-4 border-b bg-slate-50 flex flex-wrap justify-between items-center gap-3">
             <div>
@@ -1623,7 +1614,7 @@ const handleResetSemuaLog = async () => {
             </button>
           </div>
 
-                    {/* TOOLBAR AKSI & FILTER HISTORI RESPONSI */}
+          {/* TOOLBAR AKSI & FILTER HISTORI RESPONSI */}
           <div className="p-4 border-b bg-white space-y-3">
             <div className="flex flex-wrap items-center gap-2">
               {selectedLogIds.length > 0 && (
@@ -1700,11 +1691,10 @@ const handleResetSemuaLog = async () => {
                       type="button"
                       onClick={togglePilihSemuaHalaman}
                       title="Pilih semua di halaman ini"
-                      className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${
-                        semuaDiHalamanTercentang
-                          ? "bg-emerald-600 border-emerald-600 text-white"
-                          : "bg-white border-slate-300 hover:border-emerald-500"
-                      }`}
+                      className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${semuaDiHalamanTercentang
+                        ? "bg-emerald-600 border-emerald-600 text-white"
+                        : "bg-white border-slate-300 hover:border-emerald-500"
+                        }`}
                     >
                       {semuaDiHalamanTercentang && (
                         <span className="text-xs font-bold leading-none">✓</span>
@@ -1744,9 +1734,8 @@ const handleResetSemuaLog = async () => {
                       <tr
                         key={item.id}
                         onClick={() => togglePilihSatuLog(item.id)}
-                        className={`cursor-pointer transition ${
-                          isChecked ? "bg-emerald-50/70" : "hover:bg-slate-50"
-                        }`}
+                        className={`cursor-pointer transition ${isChecked ? "bg-emerald-50/70" : "hover:bg-slate-50"
+                          }`}
                       >
                         <td
                           className="p-3 text-center"
@@ -1755,11 +1744,10 @@ const handleResetSemuaLog = async () => {
                           <button
                             type="button"
                             onClick={() => togglePilihSatuLog(item.id)}
-                            className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${
-                              isChecked
-                                ? "bg-emerald-600 border-emerald-600 text-white"
-                                : "bg-white border-slate-300 hover:border-emerald-500"
-                            }`}
+                            className={`w-5 h-5 rounded border flex items-center justify-center mx-auto transition ${isChecked
+                              ? "bg-emerald-600 border-emerald-600 text-white"
+                              : "bg-white border-slate-300 hover:border-emerald-500"
+                              }`}
                           >
                             {isChecked && (
                               <span className="text-xs font-bold leading-none">
@@ -1771,9 +1759,9 @@ const handleResetSemuaLog = async () => {
                         <td className="p-3 text-xs text-slate-500 whitespace-nowrap">
                           {item.waktuRespon && item.waktuRespon !== "-"
                             ? new Date(item.waktuRespon).toLocaleString("id-ID", {
-                                dateStyle: "medium",
-                                timeStyle: "short",
-                              })
+                              dateStyle: "medium",
+                              timeStyle: "short",
+                            })
                             : item.tglPeriksa}
                         </td>
                         <td className="p-3 font-semibold text-indigo-700">
@@ -1800,23 +1788,22 @@ const handleResetSemuaLog = async () => {
                         </td>
                         <td className="p-3">
                           <span
-                            className={`px-2 py-1 rounded-full text-xs font-bold ${
-                              item.status === "Tuntas"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-rose-100 text-rose-800"
-                            }`}
+                            className={`px-2 py-1 rounded-full text-xs font-bold ${item.status === "Tuntas"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-rose-100 text-rose-800"
+                              }`}
                           >
                             {item.status}
                           </span>
                         </td>
                         <td className="p-3 font-bold">
-  {item.nilaiAngka !== "-"
-    ? `${item.nilaiAngka} (${hitungPredikatDariInterval(
-        item.nilaiAngka,
-        intervalHeader
-      )})`
-    : "-"}
-</td>
+                          {item.nilaiAngka !== "-"
+                            ? `${item.nilaiAngka} (${hitungPredikatDariInterval(
+                              item.nilaiAngka,
+                              intervalHeader
+                            )})`
+                            : "-"}
+                        </td>
 
                         <td className="p-3 text-slate-600">
                           {item.catatanGuru}
@@ -1829,7 +1816,7 @@ const handleResetSemuaLog = async () => {
             </table>
           </div>
 
-                    {/* NAVIGASI PAGINASI (10 LOG PER HALAMAN) */}
+          {/* NAVIGASI PAGINASI (10 LOG PER HALAMAN) */}
           {logHistoriTerfilter.length > 0 && (
             <div className="p-4 border-t bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <div>
@@ -1845,7 +1832,7 @@ const handleResetSemuaLog = async () => {
                 log responsi
               </div>
               <div className="flex items-center gap-1.5">
-                                <button
+                <button
                   type="button"
                   disabled={halamanLogAktif === totalHalamanLog}
                   onClick={() =>
@@ -1869,72 +1856,72 @@ const handleResetSemuaLog = async () => {
               Input Database Siswa
             </h3>
             <form onSubmit={handleTambahSiswa} className="space-y-3">
-  <input
-    type="text"
-    placeholder="Nama Siswa"
-    value={namaSiswaBaru}
-    onChange={(e) => setNamaSiswaBaru(e.target.value)}
-    className="w-full border rounded-lg p-2 text-sm"
-    required
-  />
-  <input
-    type="text"
-    placeholder="NISN"
-    value={nisnBaru}
-    onChange={(e) => setNisnBaru(e.target.value)}
-    className="w-full border rounded-lg p-2 text-sm"
-    required
-  />
-  {guruAktif.is_admin || guruAktif.is_super_admin ? (
-    <>
-      <input
-        type="text"
-        list="daftar-kelas-plotting"
-        placeholder="Kelas (Contoh: XII TKJ 1)"
-        value={kelasSiswaBaru}
-        onChange={(e) => setKelasSiswaBaru(e.target.value)}
-        className="w-full border rounded-lg p-2 text-sm"
-        required
-      />
-      <datalist id="daftar-kelas-plotting">
-        {Array.from(
-          new Set([
-            ...listPlotting.map((p) => p.nama_kelas),
-            ...daftarSiswa.map((s) => s.kelas),
-          ])
-        )
-          .filter(Boolean)
-          .map((kls) => (
-            <option key={kls} value={kls} />
-          ))}
-      </datalist>
-    </>
-  ) : (
-    <select
-      value={kelasSiswaBaru}
-      onChange={(e) => setKelasSiswaBaru(e.target.value)}
-      className="w-full border rounded-lg p-2 text-sm bg-white"
-      required
-    >
-      <option value="">-- Pilih Kelas yang Diampu --</option>
-      {Array.from(
-        new Set(listPlotting.map((p) => p.nama_kelas).filter(Boolean))
-      )
-        .sort()
-        .map((kls) => (
-          <option key={kls} value={kls}>
-            {kls}
-          </option>
-        ))}
-    </select>
-  )}
-  <button
-    type="submit"
-    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
-  >
-    Simpan Siswa
-  </button>
-</form>
+              <input
+                type="text"
+                placeholder="Nama Siswa"
+                value={namaSiswaBaru}
+                onChange={(e) => setNamaSiswaBaru(e.target.value)}
+                className="w-full border rounded-lg p-2 text-sm"
+                required
+              />
+              <input
+                type="text"
+                placeholder="NISN"
+                value={nisnBaru}
+                onChange={(e) => setNisnBaru(e.target.value)}
+                className="w-full border rounded-lg p-2 text-sm"
+                required
+              />
+              {guruAktif.is_admin || guruAktif.is_super_admin ? (
+                <>
+                  <input
+                    type="text"
+                    list="daftar-kelas-plotting"
+                    placeholder="Kelas (Contoh: XII TKJ 1)"
+                    value={kelasSiswaBaru}
+                    onChange={(e) => setKelasSiswaBaru(e.target.value)}
+                    className="w-full border rounded-lg p-2 text-sm"
+                    required
+                  />
+                  <datalist id="daftar-kelas-plotting">
+                    {Array.from(
+                      new Set([
+                        ...listPlotting.map((p) => p.nama_kelas),
+                        ...daftarSiswa.map((s) => s.kelas),
+                      ])
+                    )
+                      .filter(Boolean)
+                      .map((kls) => (
+                        <option key={kls} value={kls} />
+                      ))}
+                  </datalist>
+                </>
+              ) : (
+                <select
+                  value={kelasSiswaBaru}
+                  onChange={(e) => setKelasSiswaBaru(e.target.value)}
+                  className="w-full border rounded-lg p-2 text-sm bg-white"
+                  required
+                >
+                  <option value="">-- Pilih Kelas yang Diampu --</option>
+                  {Array.from(
+                    new Set(listPlotting.map((p) => p.nama_kelas).filter(Boolean))
+                  )
+                    .sort()
+                    .map((kls) => (
+                      <option key={kls} value={kls}>
+                        {kls}
+                      </option>
+                    ))}
+                </select>
+              )}
+              <button
+                type="submit"
+                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
+              >
+                Simpan Siswa
+              </button>
+            </form>
 
 
             <div className="pt-3 border-t space-y-2">
@@ -1960,7 +1947,7 @@ const handleResetSemuaLog = async () => {
             </div>
           </div>
 
-                    {(() => {
+          {(() => {
             const isAdminSekolah = Boolean(
               guruAktif.is_admin || guruAktif.is_super_admin
             );
@@ -1968,37 +1955,37 @@ const handleResetSemuaLog = async () => {
             // Daftar kelas yang diampu guru ini dari plotting_mengajar
             const normKelas = (k?: string) => (k || "").trim().toLowerCase();
 
-// Daftar kelas yang diampu guru ini dari plotting_mengajar
-const kelasDiampuGuru = Array.from(
-  new Set(listPlotting.map((p) => (p.nama_kelas || "").trim()).filter(Boolean))
-).sort();
+            // Daftar kelas yang diampu guru ini dari plotting_mengajar
+            const kelasDiampuGuru = Array.from(
+              new Set(listPlotting.map((p) => (p.nama_kelas || "").trim()).filter(Boolean))
+            ).sort();
 
-const setKelasDiampuNorm = new Set(kelasDiampuGuru.map(normKelas));
+            const setKelasDiampuNorm = new Set(kelasDiampuGuru.map(normKelas));
 
-// Admin melihat semua kelas di sekolah; guru biasa hanya melihat kelas yang diampunya
-const daftarKelasUntukFilter = isAdminSekolah
-  ? daftarKelasUnik
-  : kelasDiampuGuru;
+            // Admin melihat semua kelas di sekolah; guru biasa hanya melihat kelas yang diampunya
+            const daftarKelasUntukFilter = isAdminSekolah
+              ? daftarKelasUnik
+              : kelasDiampuGuru;
 
-// Saring daftar siswa dasar sesuai hak akses (kebal beda huruf besar/kecil & spasi)
-const siswaSesuaiHakAkses = isAdminSekolah
-  ? daftarSiswa
-  : daftarSiswa.filter((s) => setKelasDiampuNorm.has(normKelas(s.kelas)));
+            // Saring daftar siswa dasar sesuai hak akses (kebal beda huruf besar/kecil & spasi)
+            const siswaSesuaiHakAkses = isAdminSekolah
+              ? daftarSiswa
+              : daftarSiswa.filter((s) => setKelasDiampuNorm.has(normKelas(s.kelas)));
 
 
             // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
             // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
-const filterKelasAktif =
-  filterKelasDb === "Semua" ||
-  daftarKelasUntukFilter.some((k) => normKelas(k) === normKelas(filterKelasDb))
-    ? filterKelasDb
-    : "Semua";
+            const filterKelasAktif =
+              filterKelasDb === "Semua" ||
+                daftarKelasUntukFilter.some((k) => normKelas(k) === normKelas(filterKelasDb))
+                ? filterKelasDb
+                : "Semua";
 
-const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
-  (s) =>
-    filterKelasAktif === "Semua" ||
-    normKelas(s.kelas) === normKelas(filterKelasAktif)
-);
+            const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
+              (s) =>
+                filterKelasAktif === "Semua" ||
+                normKelas(s.kelas) === normKelas(filterKelasAktif)
+            );
 
 
             const totalHalaman = Math.max(
@@ -2201,7 +2188,7 @@ const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
                     <th className="p-3 w-36 text-right">Aksi</th>
                   </tr>
                 </thead>
-                                <tbody className="divide-y">
+                <tbody className="divide-y">
                   {tugasTerfilterMapel.length === 0 ? (
                     <tr>
                       <td colSpan={3} className="p-6 text-center text-slate-400">
@@ -2209,7 +2196,7 @@ const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
                       </td>
                     </tr>
                   ) : (
-                                        [...tugasTerfilterMapel]
+                    [...tugasTerfilterMapel]
                       .sort((a, b) => {
                         const plotA = listPlotting.find((p) => p.id === a.idPlotting);
                         const plotB = listPlotting.find((p) => p.id === b.idPlotting);
@@ -2224,73 +2211,73 @@ const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
                         return a.nomorTugas - b.nomorTugas;
                       })
                       .map((t, index) => {
-                      const infoPlot = listPlotting.find(
-                        (p) => p.id === t.idPlotting
-                      );
-                      const kunciBaris = t.id || `${t.idPlotting}-${t.nomorTugas}-${index}`;
+                        const infoPlot = listPlotting.find(
+                          (p) => p.id === t.idPlotting
+                        );
+                        const kunciBaris = t.id || `${t.idPlotting}-${t.nomorTugas}-${index}`;
 
-                      return (
-                        <tr key={kunciBaris}>
-                          <td className="p-3 font-medium">Tugas {t.nomorTugas}</td>
-                          <td className="p-3">
-                            {editNomorTugas === t.nomorTugas &&
-                            (!t.idPlotting || t.idPlotting === plottingAktifSaatIni?.id || tugasTerfilterMapel.length === 1) ? (
-                              <input
-                                type="text"
-                                value={editMateriTugas}
-                                onChange={(e) => setEditMateriTugas(e.target.value)}
-                                className="w-full border rounded px-2 py-1 text-sm bg-white"
-                              />
-                            ) : (
-                              <div>
-                                <div className="font-medium text-slate-800">{t.materi}</div>
-                                {infoPlot && (
-                                  <div className="text-[11px] text-blue-600 font-medium">
-                                    {infoPlot.nama_mapel} • {infoPlot.nama_kelas}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </td>
-                          <td className="p-3 text-right space-x-2">
-                            {editNomorTugas === t.nomorTugas ? (
-                              <>
-                                <button
-                                  onClick={() => handleSimpanEditTugas(t)}
-                                  className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700"
-                                >
-                                  Simpan
-                                </button>
-                                <button
-                                  onClick={() => setEditNomorTugas(null)}
-                                  className="text-xs text-slate-600 hover:underline"
-                                >
-                                  Batal
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    setEditNomorTugas(t.nomorTugas);
-                                    setEditMateriTugas(t.materi);
-                                  }}
-                                  className="text-xs text-blue-600 hover:underline font-medium"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  onClick={() => handleHapusTugas(t)}
-                                  className="text-xs text-red-600 hover:underline font-medium"
-                                >
-                                  Hapus
-                                </button>
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
+                        return (
+                          <tr key={kunciBaris}>
+                            <td className="p-3 font-medium">Tugas {t.nomorTugas}</td>
+                            <td className="p-3">
+                              {editNomorTugas === t.nomorTugas &&
+                                (!t.idPlotting || t.idPlotting === plottingAktifSaatIni?.id || tugasTerfilterMapel.length === 1) ? (
+                                <input
+                                  type="text"
+                                  value={editMateriTugas}
+                                  onChange={(e) => setEditMateriTugas(e.target.value)}
+                                  className="w-full border rounded px-2 py-1 text-sm bg-white"
+                                />
+                              ) : (
+                                <div>
+                                  <div className="font-medium text-slate-800">{t.materi}</div>
+                                  {infoPlot && (
+                                    <div className="text-[11px] text-blue-600 font-medium">
+                                      {infoPlot.nama_mapel} • {infoPlot.nama_kelas}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="p-3 text-right space-x-2">
+                              {editNomorTugas === t.nomorTugas ? (
+                                <>
+                                  <button
+                                    onClick={() => handleSimpanEditTugas(t)}
+                                    className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded hover:bg-emerald-700"
+                                  >
+                                    Simpan
+                                  </button>
+                                  <button
+                                    onClick={() => setEditNomorTugas(null)}
+                                    className="text-xs text-slate-600 hover:underline"
+                                  >
+                                    Batal
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    onClick={() => {
+                                      setEditNomorTugas(t.nomorTugas);
+                                      setEditMateriTugas(t.materi);
+                                    }}
+                                    className="text-xs text-blue-600 hover:underline font-medium"
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    onClick={() => handleHapusTugas(t)}
+                                    className="text-xs text-red-600 hover:underline font-medium"
+                                  >
+                                    Hapus
+                                  </button>
+                                </>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })
 
                   )}
                 </tbody>

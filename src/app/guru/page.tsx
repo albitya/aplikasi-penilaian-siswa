@@ -39,7 +39,7 @@ export default function HalamanGuru() {
             if (parsed.dataAsistensi) setDataAsistensi(parsed.dataAsistensi);
             if (parsed.dataKehadiran) setDataKehadiran(parsed.dataKehadiran);
           }
-        } catch {}
+        } catch { }
         if (tampilkanLoading) setLoading(false);
         return;
       }
@@ -49,7 +49,8 @@ export default function HalamanGuru() {
       let querySiswa = supabase
         .from("siswa")
         .select("*")
-        .order("nama", { ascending: true });
+        .order("nama", { ascending: true })
+        .range(0, 4999);
 
       if (guruAktif.sekolah_id) {
         querySiswa = querySiswa.eq("sekolah_id", guruAktif.sekolah_id);
@@ -64,9 +65,11 @@ export default function HalamanGuru() {
         supabase
           .from("log_asistensi")
           .select("*")
-          .order("id", { ascending: false }),
-        supabase.from("kehadiran").select("*"),
+          .order("id", { ascending: false })
+          .range(0, 4999),
+        supabase.from("kehadiran").select("*").range(0, 9999),
       ]);
+
 
       const siswaBaru = resSiswa.data || [];
       if (resSiswa.data) setDaftarSiswa(siswaBaru);
@@ -120,7 +123,7 @@ export default function HalamanGuru() {
               dataKehadiran: kehadiranBaru,
             })
           );
-        } catch {}
+        } catch { }
       }
 
       if (tampilkanLoading) setLoading(false);
@@ -253,7 +256,7 @@ export default function HalamanGuru() {
             guruData: guruLengkap,
           })
         );
-      } catch {}
+      } catch { }
     }
 
     setGuruAktif(guruLengkap);
@@ -262,33 +265,33 @@ export default function HalamanGuru() {
   };
 
   const handleSimpanValidasi = async (
-  id: number,
-  status: "Belum Tuntas" | "Tuntas",
-  nilaiHuruf: string,
-  nilaiAngka: number,
-  catatan: string
-) => {
-  const tglHariIni = new Date().toISOString().split("T")[0];
-  const nilaiHurufFinal = status === "Tuntas" ? nilaiHuruf : "-";
-  const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
-  const catatanFinal = catatan || "-";
+    id: number,
+    status: "Belum Tuntas" | "Tuntas",
+    nilaiHuruf: string,
+    nilaiAngka: number,
+    catatan: string
+  ) => {
+    const tglHariIni = new Date().toISOString().split("T")[0];
+    const nilaiHurufFinal = status === "Tuntas" ? nilaiHuruf : "-";
+    const nilaiAngkaFinal = status === "Tuntas" ? nilaiAngka : "-";
+    const catatanFinal = catatan || "-";
 
-  const payloadUpdate = {
-    tgl_periksa: tglHariIni,
-    respon_guru: "Sudah Direspon",
-    status,
-    nilai_huruf: nilaiHurufFinal,
-    nilai_angka: String(nilaiAngkaFinal),
-    catatan_guru: catatanFinal,
-    pemeriksa_nama: guruAktif?.nama_guru || "Guru",
-    waktu_respon: new Date().toISOString(),
-  };
+    const payloadUpdate = {
+      tgl_periksa: tglHariIni,
+      respon_guru: "Sudah Direspon",
+      status,
+      nilai_huruf: nilaiHurufFinal,
+      nilai_angka: String(nilaiAngkaFinal),
+      catatan_guru: catatanFinal,
+      pemeriksa_nama: guruAktif?.nama_guru || "Guru",
+      waktu_respon: new Date().toISOString(),
+    };
 
-  // Perbarui tampilan di layar seketika (optimistic update)
-  setDataAsistensi((prev) =>
-    prev.map((item) =>
-      item.id === id
-        ? {
+    // Perbarui tampilan di layar seketika (optimistic update)
+    setDataAsistensi((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
             ...item,
             tglPeriksa: tglHariIni,
             responGuru: "Sudah Direspon",
@@ -297,40 +300,40 @@ export default function HalamanGuru() {
             nilaiAngka: nilaiAngkaFinal,
             catatanGuru: catatanFinal,
           }
-        : item
-    )
-  );
+          : item
+      )
+    );
 
-  if (!navigator.onLine) {
-    tambahAntreanOffline({
-      tabel: "log_asistensi",
-      aksi: "update",
-      payload: payloadUpdate,
-      kondisi: { id },
-    });
-    return;
-  }
+    if (!navigator.onLine) {
+      tambahAntreanOffline({
+        tabel: "log_asistensi",
+        aksi: "update",
+        payload: payloadUpdate,
+        kondisi: { id },
+      });
+      return;
+    }
 
-  const { error } = await supabase
-    .from("log_asistensi")
-    .update(payloadUpdate)
-    .eq("id", id);
+    const { error } = await supabase
+      .from("log_asistensi")
+      .update(payloadUpdate)
+      .eq("id", id);
 
-  if (error) {
-    tambahAntreanOffline({
-      tabel: "log_asistensi",
-      aksi: "update",
-      payload: payloadUpdate,
-      kondisi: { id },
-    });
-    return;
-  }
+    if (error) {
+      tambahAntreanOffline({
+        tabel: "log_asistensi",
+        aksi: "update",
+        payload: payloadUpdate,
+        kondisi: { id },
+      });
+      return;
+    }
 
-  await ambilData(false);
-};
+    await ambilData(false);
+  };
 
 
-    return (
+  return (
     <div className="min-h-screen bg-slate-100 p-4 md:p-6">
       <div className="max-w-7xl mx-auto">
         {!guruAktif ? (
@@ -338,7 +341,7 @@ export default function HalamanGuru() {
             <div className="bg-white p-6 sm:p-8 rounded-2xl shadow-md border border-slate-200 w-full max-w-md">
               <div className="mb-6 text-center">
                 <h1 className="text-xl font-bold text-slate-900">
-                  G U R U - S i M o n A S 
+                  G U R U - S i M o n A S
                 </h1>
                 <p className="text-xs text-slate-500 mt-1">
                   Login Guru Sistem Monitoring dan Asesmen Siswa
@@ -412,10 +415,10 @@ export default function HalamanGuru() {
                   {sedangCekLogin ? "Memeriksa Akun..." : "Masuk Panel Guru"}
                 </button>
 
-{/* Tambahkan teks pembuat aplikasi di sini */}
-        <p className="text-center text-xs text-slate-400 mt-4">
-          Created by: Albitya Technology
-        </p>
+                {/* Tambahkan teks pembuat aplikasi di sini */}
+                <p className="text-center text-xs text-slate-400 mt-4">
+                  Created by: Albitya Technology
+                </p>
 
               </form>
             </div>

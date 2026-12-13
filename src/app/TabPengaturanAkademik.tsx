@@ -33,29 +33,29 @@ export default function TabPengaturanAkademik({
   const [namaGuruBaru, setNamaGuruBaru] = useState('');
   const [pinGuruBaru, setPinGuruBaru] = useState('123456');
   const [isAdminBaru, setIsAdminBaru] = useState(false);
-const hitungPredikatDariInterval = (
-  nilaiAngka: string | number,
-  interval?: {
-    A: { min: number; max: number };
-    B: { min: number; max: number };
-    C: { min: number; max: number };
-    D: { min: number; max: number };
-  }
-) => {
-  const standar = interval || {
-    A: { min: 90, max: 100 },
-    B: { min: 80, max: 89 },
-    C: { min: 70, max: 79 },
-    D: { min: 0, max: 69 },
+  const hitungPredikatDariInterval = (
+    nilaiAngka: string | number,
+    interval?: {
+      A: { min: number; max: number };
+      B: { min: number; max: number };
+      C: { min: number; max: number };
+      D: { min: number; max: number };
+    }
+  ) => {
+    const standar = interval || {
+      A: { min: 90, max: 100 },
+      B: { min: 80, max: 89 },
+      C: { min: 70, max: 79 },
+      D: { min: 0, max: 69 },
+    };
+    const angka = Number(nilaiAngka);
+    if (nilaiAngka === "-" || nilaiAngka === "" || isNaN(angka)) return "-";
+    if (angka >= standar.A.min && angka <= standar.A.max) return "A";
+    if (angka >= standar.B.min && angka <= standar.B.max) return "B";
+    if (angka >= standar.C.min && angka <= standar.C.max) return "C";
+    if (angka >= standar.D.min && angka <= standar.D.max) return "D";
+    return "-";
   };
-  const angka = Number(nilaiAngka);
-  if (nilaiAngka === "-" || nilaiAngka === "" || isNaN(angka)) return "-";
-  if (angka >= standar.A.min && angka <= standar.A.max) return "A";
-  if (angka >= standar.B.min && angka <= standar.B.max) return "B";
-  if (angka >= standar.C.min && angka <= standar.C.max) return "C";
-  if (angka >= standar.D.min && angka <= standar.D.max) return "D";
-  return "-";
-};
 
   // State Kelola Sekolah (Khusus Super Admin)
   const [listSekolah, setListSekolah] = useState<DataSekolah[]>([]);
@@ -261,7 +261,7 @@ const hitungPredikatDariInterval = (
     setLoading(false);
   };
 
-    const handleToggleSesiLive = async (item: PlottingMengajar) => {
+  const handleToggleSesiLive = async (item: PlottingMengajar) => {
     if (!tpLokal) return;
     setLoading(true);
     await supabase
@@ -506,7 +506,7 @@ const hitungPredikatDariInterval = (
     setLoading(false);
   };
 
-    const [intervalPredikat, setIntervalPredikat] = useState({
+  const [intervalPredikat, setIntervalPredikat] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
@@ -563,7 +563,7 @@ const hitungPredikatDariInterval = (
   };
 
 
-      return (
+  return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
       {/* KOLOM KIRI: TAHUN PELAJARAN & KEAMANAN PIN */}
       <div className="space-y-6">
@@ -592,11 +592,10 @@ const hitungPredikatDariInterval = (
             {listTp.map((tp) => (
               <div
                 key={tp.id}
-                className={`flex items-center justify-between p-3 rounded-lg border ${
-                  tp.is_active
+                className={`flex items-center justify-between p-3 rounded-lg border ${tp.is_active
                     ? 'bg-emerald-50 border-emerald-300'
                     : 'bg-slate-50 border-slate-200'
-                }`}
+                  }`}
               >
                 <div>
                   <span className="font-semibold text-sm text-slate-800">
@@ -709,11 +708,10 @@ const hitungPredikatDariInterval = (
                   type="button"
                   key={kls}
                   onClick={() => toggleKelas(kls)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
-                    kelasTerpilih.includes(kls)
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition ${kelasTerpilih.includes(kls)
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   {kelasTerpilih.includes(kls) ? `✓ ${kls}` : kls}
                 </button>
@@ -779,11 +777,10 @@ const hitungPredikatDariInterval = (
                     <td className="py-2 text-center">
                       <button
                         onClick={() => handleToggleSesiLive(item)}
-                        className={`px-2.5 py-1 rounded-full font-semibold transition ${
-                          item.is_sesi_aktif
+                        className={`px-2.5 py-1 rounded-full font-semibold transition ${item.is_sesi_aktif
                             ? 'bg-emerald-600 text-white animate-pulse'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
+                          }`}
                       >
                         {item.is_sesi_aktif ? '● LIVE AKTIF' : 'Aktifkan Sesi'}
                       </button>
@@ -809,7 +806,7 @@ const hitungPredikatDariInterval = (
           </table>
         </div>
       </div>
-    
+
       {guruAktif.is_admin && (
         <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-blue-200">
           <h2 className="text-lg font-bold text-slate-800 mb-1">4. Kelola Akun Rekan Guru (Khusus Admin)</h2>
@@ -1101,6 +1098,6 @@ const hitungPredikatDariInterval = (
         </div>
       )}
     </div>
-  
+
   );
 }
