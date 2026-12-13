@@ -70,16 +70,7 @@ const DAFTAR_PERTEMUAN = Array.from({ length: 20 }, (_, i) => i + 1);
 const formatKodePertemuan = (pertemuanKe: number) =>
   `P-${String(pertemuanKe).padStart(2, "0")}`;
 
-
-  const [tanggalPertemuan, setTanggalPertemuan] = useState<
-    Record<number, string>
-  >({});
-  const [bobot, setBobot] = useState<BobotNilai>(BOBOT_DEFAULT);
-  const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
-  const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
-  const [cariSiswa, setCariSiswa] = useState<string>("");
-
-  export default function TabKehadiranNilai({
+export default function TabKehadiranNilai({
   mode,
   daftarSiswa,
   daftarTugas,
@@ -103,6 +94,7 @@ const formatKodePertemuan = (pertemuanKe: number) =>
   const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
   const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
   const [cariSiswa, setCariSiswa] = useState<string>("");
+
 
   const hitungPredikatNilai = (nilai: number): string => {
     const angka = Math.round(Number(nilai));
