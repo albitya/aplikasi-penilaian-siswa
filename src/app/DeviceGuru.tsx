@@ -1,5 +1,4 @@
 "use client";
-
 import React, { useState, useEffect } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "./supabase";
@@ -20,8 +19,6 @@ import {
   prosesAntreanOffline,
   tambahAntreanOffline,
 } from "./offlineSync";
-
-
 type Props = {
   guruAktif: DataGuru;
   daftarSiswa: Siswa[];
@@ -62,8 +59,6 @@ const hitungPredikatDariInterval = (
   if (angka >= standar.D.min && angka <= standar.D.max) return "D";
   return "-";
 };
-
-
 export default function DeviceGuru({
   guruAktif,
   daftarSiswa,
@@ -75,7 +70,6 @@ export default function DeviceGuru({
   setDataKehadiran,
   onSimpanValidasi,
 }: Props) {
-
   const [tabGuru, setTabGuru] = useState<
     | "pengajuan"
     | "tuntas"
@@ -86,7 +80,6 @@ export default function DeviceGuru({
     | "penugasan"
     | "akademik"
   >("siswa");
-
   // --- STATE AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) ---
   const [listTp, setListTp] = useState<TahunPelajaran[]>([]);
   const [tpTerpilih, setTpTerpilih] = useState<TahunPelajaran | null>(null);
@@ -95,15 +88,12 @@ export default function DeviceGuru({
   const [listPlotting, setListPlotting] = useState<PlottingMengajar[]>([]);
   const [mapelTerpilih, setMapelTerpilih] = useState<string>("Semua");
   const [kelasPlottingTerpilih, setKelasPlottingTerpilih] = useState<string>("Semua");
-
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
   const [cariSiswaTuntas, setCariSiswaTuntas] = useState("");
   const [filterKelasDb, setFilterKelasDb] = useState("Semua");
   const [halamanSiswa, setHalamanSiswa] = useState(1);
   const JUMLAH_PER_HALAMAN = 40;
-
-
   const [namaSiswaBaru, setNamaSiswaBaru] = useState("");
   const [nisnBaru, setNisnBaru] = useState("");
   const [kelasSiswaBaru, setKelasSiswaBaru] = useState("");
@@ -119,113 +109,118 @@ export default function DeviceGuru({
   const [nilaiAngkaInput, setNilaiAngkaInput] = useState<number>(90);
   const [catatanInput, setCatatanInput] = useState("");
          // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
-    const loadDataAkademik = async (
+        const loadDataAkademik = async (
     idTpTarget?: string,
     targetGuruId: string = guruDipantauId
   ) => {
     const cacheAkademikKey = `simonas_cache_akademik_${guruAktif.id}`;
 
-    // Jika perangkat offline, baca dari cache localStorage
-    if (typeof window !== "undefined" && !navigator.onLine) {
+    // 1. Selalu baca cache lokal terlebih dahulu agar langsung tampil (baik online maupun offline)
+    let tpDariCache: TahunPelajaran[] = [];
+    let plotDariCache: PlottingMengajar[] = [];
+    if (typeof window !== "undefined") {
       try {
         const raw = localStorage.getItem(cacheAkademikKey);
         if (raw) {
           const parsed = JSON.parse(raw);
-          const tpTersimpan: TahunPelajaran[] = parsed.listTp || [];
-          const plotTersimpan: PlottingMengajar[] = parsed.listPlotting || [];
-          setListTp(tpTersimpan);
-          if (parsed.daftarSemuaGuru) setDaftarSemuaGuru(parsed.daftarSemuaGuru);
-
-          const aktif =
-            tpTersimpan.find((t) => t.id === idTpTarget) ||
-            tpTersimpan.find((t) => t.is_active) ||
-            tpTersimpan[0] ||
-            null;
-          setTpTerpilih(aktif);
-
-          if (aktif) {
+          tpDariCache = parsed.listTp || [];
+          plotDariCache = parsed.listPlotting || [];
+          if (tpDariCache.length > 0) {
+            setListTp(tpDariCache);
+            if (parsed.daftarSemuaGuru) setDaftarSemuaGuru(parsed.daftarSemuaGuru);
+            const aktifCache =
+              tpDariCache.find((t) => t.id === idTpTarget) ||
+              tpDariCache.find((t) => t.is_active) ||
+              tpDariCache[0] ||
+              null;
+            setTpTerpilih(aktifCache);
             setListPlotting(
-              plotTersimpan.filter((p) => p.id_tp === aktif.id)
+              aktifCache
+                ? plotDariCache.filter((p) => p.id_tp === aktifCache.id)
+                : plotDariCache
             );
-          } else {
-            setListPlotting(plotTersimpan);
           }
         }
       } catch {}
+    }
+
+    if (typeof window !== "undefined" && !navigator.onLine) {
       return;
     }
 
+    // 2. Jika online, ambil data segar dari Supabase
+    try {
+      let listGuruTerbaru: DataGuru[] = [];
+      if (guruAktif.is_admin) {
+        let queryG = supabase
+          .from("data_guru")
+          .select("*")
+          .order("nama_guru", { ascending: true });
 
-    let listGuruTerbaru: DataGuru[] = [];
-    if (guruAktif.is_admin) {
-      let queryG = supabase
-        .from("data_guru")
+        if (guruAktif.sekolah_id) {
+          queryG = queryG.eq("sekolah_id", guruAktif.sekolah_id);
+        }
+
+        const { data: listG } = await queryG;
+        if (listG) {
+          listGuruTerbaru = listG;
+          setDaftarSemuaGuru(listG);
+        }
+      }
+
+      let queryTp = supabase
+        .from("tahun_pelajaran")
         .select("*")
-        .order("nama_guru", { ascending: true });
+        .order("created_at", { ascending: false });
 
       if (guruAktif.sekolah_id) {
-        queryG = queryG.eq("sekolah_id", guruAktif.sekolah_id);
+        queryTp = queryTp.eq("sekolah_id", guruAktif.sekolah_id);
       }
 
-      const { data: listG } = await queryG;
-      if (listG) {
-        listGuruTerbaru = listG;
-        setDaftarSemuaGuru(listG);
-      }
-    }
+      const { data: dataTp, error: errTp } = await queryTp;
 
-    let queryTp = supabase
-      .from("tahun_pelajaran")
-      .select("*")
-      .order("created_at", { ascending: false });
+      // Jika gagal koneksi ke Supabase, pertahankan data cache yang sudah tampil
+      if (errTp || !dataTp) return;
 
-    if (guruAktif.sekolah_id) {
-      queryTp = queryTp.eq("sekolah_id", guruAktif.sekolah_id);
-    }
+      if (dataTp.length > 0) {
+        setListTp(dataTp);
+        const aktif =
+          dataTp.find((t) => t.id === idTpTarget) ||
+          dataTp.find((t) => t.is_active) ||
+          dataTp[0];
+        setTpTerpilih(aktif);
 
-    const { data: dataTp } = await queryTp;
+        let queryPlot = supabase
+          .from("plotting_mengajar")
+          .select("*, data_guru(nama_guru)")
+          .eq("id_tp", aktif.id)
+          .order("nama_mapel", { ascending: true });
 
-    if (dataTp && dataTp.length > 0) {
-      setListTp(dataTp);
-      const aktif =
-        dataTp.find((t) => t.id === idTpTarget) ||
-        dataTp.find((t) => t.is_active) ||
-        dataTp[0];
-      setTpTerpilih(aktif);
+        if (!guruAktif.is_admin) {
+          queryPlot = queryPlot.eq("id_guru", guruAktif.id);
+        } else if (targetGuruId !== "SEMUA") {
+          queryPlot = queryPlot.eq("id_guru", targetGuruId);
+        }
 
-      let queryPlot = supabase
-        .from("plotting_mengajar")
-        .select("*, data_guru(nama_guru)")
-        .eq("id_tp", aktif.id)
-        .order("nama_mapel", { ascending: true });
+        const { data: dataPlot } = await queryPlot;
+        const plotFinal = dataPlot || [];
+        setListPlotting(plotFinal);
 
-      if (!guruAktif.is_admin) {
-        queryPlot = queryPlot.eq("id_guru", guruAktif.id);
-      } else if (targetGuruId !== "SEMUA") {
-        queryPlot = queryPlot.eq("id_guru", targetGuruId);
-      }
-
-      const { data: dataPlot } = await queryPlot;
-      const plotFinal = dataPlot || [];
-      setListPlotting(plotFinal);
-
-      // Simpan ke localStorage untuk cadangan offline
-      if (typeof window !== "undefined") {
-        try {
-          localStorage.setItem(
-            cacheAkademikKey,
-            JSON.stringify({
-              listTp: dataTp,
-              listPlotting: plotFinal,
-              daftarSemuaGuru: listGuruTerbaru,
-            })
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(
+              cacheAkademikKey,
+              JSON.stringify({
+                listTp: dataTp,
+                listPlotting: plotFinal,
+                daftarSemuaGuru: listGuruTerbaru,
+                          })
           );
-        } catch {}
+          } catch {}
+        }
       }
-    } else {
-      setListTp([]);
-      setTpTerpilih(null);
-      setListPlotting([]);
+    } catch {
+      // Abaikan error jaringan agar data cache tetap tampil
     }
   };
 
