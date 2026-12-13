@@ -1057,55 +1057,57 @@ export default function DeviceGuru({
             </select>
           </div>
 
-          <div className="border-t lg:border-t-0 lg:border-l border-slate-200 pt-2 lg:pt-0 lg:pl-4">
+          <div className="border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
             <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
               Interval Predikat Nilai (Min – Max)
             </label>
-            <div className="flex items-center gap-3">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2">
                 {(["A", "B", "C", "D"] as const).map((huruf) => (
                   <div
                     key={huruf}
-                    className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1"
+                    className="flex items-center justify-between sm:justify-start gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
                   >
-                    <span className="text-xs font-bold text-slate-700 w-4">
+                    <span className="text-xs font-bold text-slate-700 w-5">
                       {huruf}:
                     </span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      title={`Minimal ${huruf}`}
-                      value={intervalHeader[huruf].min}
-                      onChange={(e) =>
-                        setIntervalHeader((prev) => ({
-                          ...prev,
-                          [huruf]: {
-                            ...prev[huruf],
-                            min: Number(e.target.value),
-                          },
-                        }))
-                      }
-                      className="w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
-                    <span className="text-slate-400 text-xs font-medium">-</span>
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      title={`Maksimal ${huruf}`}
-                      value={intervalHeader[huruf].max}
-                      onChange={(e) =>
-                        setIntervalHeader((prev) => ({
-                          ...prev,
-                          [huruf]: {
-                            ...prev[huruf],
-                            max: Number(e.target.value),
-                          },
-                        }))
-                      }
-                      className="w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        title={`Minimal ${huruf}`}
+                        value={intervalHeader[huruf].min}
+                        onChange={(e) =>
+                          setIntervalHeader((prev) => ({
+                            ...prev,
+                            [huruf]: {
+                              ...prev[huruf],
+                              min: Number(e.target.value),
+                            },
+                          }))
+                        }
+                        className="w-14 sm:w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                      <span className="text-slate-400 text-xs font-medium">-</span>
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        title={`Maksimal ${huruf}`}
+                        value={intervalHeader[huruf].max}
+                        onChange={(e) =>
+                          setIntervalHeader((prev) => ({
+                            ...prev,
+                            [huruf]: {
+                              ...prev[huruf],
+                              max: Number(e.target.value),
+                            },
+                          }))
+                        }
+                        className="w-14 sm:w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1114,12 +1116,13 @@ export default function DeviceGuru({
                 type="button"
                 disabled={simpanIntervalLoading}
                 onClick={handleSimpanIntervalHeader}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition disabled:opacity-50 self-stretch flex items-center"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 sm:py-2 rounded-lg transition disabled:opacity-50 w-full sm:w-auto sm:self-stretch flex items-center justify-center"
               >
                 {simpanIntervalLoading ? "..." : "Simpan"}
               </button>
             </div>
           </div>
+
         </div>
 
         {/* TOMBOL KONTROL SESI LIVE HP SISWA */}
