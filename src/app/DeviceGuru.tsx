@@ -1864,37 +1864,51 @@ const handleResetSemuaLog = async () => {
               Input Database Siswa
             </h3>
             <form onSubmit={handleTambahSiswa} className="space-y-3">
-              <input
-                type="text"
-                placeholder="Nama Siswa"
-                value={namaSiswaBaru}
-                onChange={(e) => setNamaSiswaBaru(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="NISN"
-                value={nisnBaru}
-                onChange={(e) => setNisnBaru(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm"
-                required
-              />
-              <input
-                type="text"
-                placeholder="Kelas (Contoh: XII TKJ 1)"
-                value={kelasSiswaBaru}
-                onChange={(e) => setKelasSiswaBaru(e.target.value)}
-                className="w-full border rounded-lg p-2 text-sm"
-                required
-              />
-              <button
-                type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
-              >
-                Simpan Siswa
-              </button>
-            </form>
+  <input
+    type="text"
+    placeholder="Nama Siswa"
+    value={namaSiswaBaru}
+    onChange={(e) => setNamaSiswaBaru(e.target.value)}
+    className="w-full border rounded-lg p-2 text-sm"
+    required
+  />
+  <input
+    type="text"
+    placeholder="NISN"
+    value={nisnBaru}
+    onChange={(e) => setNisnBaru(e.target.value)}
+    className="w-full border rounded-lg p-2 text-sm"
+    required
+  />
+  <input
+    type="text"
+    list="daftar-kelas-plotting"
+    placeholder="Kelas (Contoh: XII TKJ 1)"
+    value={kelasSiswaBaru}
+    onChange={(e) => setKelasSiswaBaru(e.target.value)}
+    className="w-full border rounded-lg p-2 text-sm"
+    required
+  />
+  <datalist id="daftar-kelas-plotting">
+    {Array.from(
+      new Set([
+        ...listPlotting.map((p) => p.nama_kelas),
+        ...daftarSiswa.map((s) => s.kelas),
+      ])
+    )
+      .filter(Boolean)
+      .map((kls) => (
+        <option key={kls} value={kls} />
+      ))}
+  </datalist>
+  <button
+    type="submit"
+    className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
+  >
+    Simpan Siswa
+  </button>
+</form>
+
 
             <div className="pt-3 border-t space-y-2">
               <p className="text-xs font-semibold text-slate-600">
