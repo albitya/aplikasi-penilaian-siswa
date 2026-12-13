@@ -349,7 +349,7 @@ export default function HalamanGuru() {
       return;
     }
 
-       await ambilData(false);
+    await ambilData(false);
   };
 
   const handleLogout = () => {
@@ -363,7 +363,7 @@ export default function HalamanGuru() {
           JSON.stringify({ ...saved, sudahLogout: true })
         );
       }
-    } catch {}
+    } catch { }
     setGuruAktif(null);
   };
 
