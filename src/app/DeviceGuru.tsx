@@ -437,7 +437,7 @@ export default function DeviceGuru({
     if (!namaSiswaBaru.trim()) return;
 
     const nisnClean = nisnBaru.trim();
-    const namaClean = namaSiswaBaru.trim();
+    const namaClean = namaSiswaBaru.trim().toUpperCase();
     const kelasClean = kelasSiswaBaru.trim();
 
     // Wajib sertakan sekolah_id agar terbaca oleh query halaman guru
@@ -1860,7 +1860,7 @@ export default function DeviceGuru({
                 type="text"
                 placeholder="Nama Siswa"
                 value={namaSiswaBaru}
-                onChange={(e) => setNamaSiswaBaru(e.target.value)}
+                onChange={(e) => setNamaSiswaBaru(e.target.value.toUpperCase())}
                 className="w-full border rounded-lg p-2 text-sm"
                 required
               />
