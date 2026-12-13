@@ -15,7 +15,9 @@ type Props = {
   idPlottingAktif?: string | null;
   kelasHeader?: string;
   namaMapelHeader?: string;
+  intervalPredikat?: Record<"A" | "B" | "C" | "D", { min: number; max: number }>;
 };
+
 
 type BobotNilai = {
   kehadiran: number;
@@ -68,7 +70,16 @@ const DAFTAR_PERTEMUAN = Array.from({ length: 20 }, (_, i) => i + 1);
 const formatKodePertemuan = (pertemuanKe: number) =>
   `P-${String(pertemuanKe).padStart(2, "0")}`;
 
-export default function TabKehadiranNilai({
+
+  const [tanggalPertemuan, setTanggalPertemuan] = useState<
+    Record<number, string>
+  >({});
+  const [bobot, setBobot] = useState<BobotNilai>(BOBOT_DEFAULT);
+  const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
+  const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
+  const [cariSiswa, setCariSiswa] = useState<string>("");
+
+  export default function TabKehadiranNilai({
   mode,
   daftarSiswa,
   daftarTugas,
@@ -78,6 +89,12 @@ export default function TabKehadiranNilai({
   idPlottingAktif = null,
   kelasHeader = "Semua",
   namaMapelHeader = "Semua",
+  intervalPredikat = {
+    A: { min: 90, max: 100 },
+    B: { min: 80, max: 89 },
+    C: { min: 70, max: 79 },
+    D: { min: 0, max: 69 },
+  },
 }: Props) {
   const [tanggalPertemuan, setTanggalPertemuan] = useState<
     Record<number, string>
@@ -86,6 +103,18 @@ export default function TabKehadiranNilai({
   const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
   const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
   const [cariSiswa, setCariSiswa] = useState<string>("");
+
+  const hitungPredikatNilai = (nilai: number): string => {
+    const angka = Math.round(Number(nilai));
+    if (isNaN(angka)) return "-";
+    for (const huruf of ["A", "B", "C", "D"] as const) {
+      const batas = intervalPredikat[huruf];
+      if (batas && angka >= batas.min && angka <= batas.max) {
+        return huruf;
+      }
+    }
+    return "-";
+  };
 
   const kunciPlotting = `tgl_pertemuan_${idPlottingAktif || "default"}`;
   const kunciBobot = `bobot_nilai_${idPlottingAktif || "default"}`;
@@ -830,7 +859,7 @@ export default function TabKehadiranNilai({
     };
   });
 
-  const handleExportNilai = () => {
+          const handleExportNilai = () => {
     const dataExcel = rekapNilaiSiswa.map((r, i) => ({
       No: i + 1,
       NISN: r.nisn,
@@ -841,6 +870,7 @@ export default function TabKehadiranNilai({
       UTS: r.utsStr !== "" ? r.nilaiUts : 0,
       UAS: r.uasStr !== "" ? r.nilaiUas : 0,
       "Skor Akhir": r.skorAkhir,
+      Predikat: hitungPredikatNilai(r.skorAkhir),
       [`Keterangan (KKTP ${kktp.batasMinimal})`]: r.statusKktp,
     }));
     const ws = XLSX.utils.json_to_sheet(dataExcel);
@@ -1059,6 +1089,10 @@ export default function TabKehadiranNilai({
                 </span>
               </th>
               <th className="p-3 text-center bg-emerald-50/60 text-emerald-900">
+                            <th className="p-3 text-center bg-emerald-50/60 text-emerald-900">
+                Predikat
+              </th>
+
                 Skor Akhir
               </th>
               <th className="p-3 text-center">Keterangan</th>
@@ -1122,6 +1156,10 @@ export default function TabKehadiranNilai({
                 <td className="p-3 text-center font-bold text-emerald-800 bg-emerald-50/40">
                   {r.skorAkhir}
                 </td>
+                                <td className="p-3 text-center font-bold text-indigo-700 bg-emerald-50/40">
+                  {hitungPredikatNilai(r.skorAkhir)}
+                </td>
+
                 <td className="p-3 text-center">
                   <span
                     className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${

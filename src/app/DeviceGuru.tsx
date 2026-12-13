@@ -1221,10 +1221,16 @@ const handleResetSemuaLog = async () => {
       )}
 
 
-            {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
+                  {(tabGuru === "kehadiran" || tabGuru === "nilai_akhir") && (
         <TabKehadiranNilai
           mode={tabGuru}
-          daftarSiswa={daftarSiswa}
+          daftarSiswa={
+            kelasPlottingTerpilih === "Semua"
+              ? daftarSiswa.filter((s) =>
+                  listPlotting.some((p) => p.nama_kelas === s.kelas)
+                )
+              : daftarSiswa.filter((s) => s.kelas === kelasPlottingTerpilih)
+          }
           daftarTugas={tugasTerfilterMapel}
           dataAsistensi={asistensiTerfilterMapel}
           dataKehadiran={dataKehadiran}
@@ -1232,8 +1238,10 @@ const handleResetSemuaLog = async () => {
           idPlottingAktif={plottingAktifSaatIni?.id || null}
           kelasHeader={kelasPlottingTerpilih}
           namaMapelHeader={mapelTerpilih}
+          intervalPredikat={intervalHeader}
         />
       )}
+
 
       {tabGuru === "pengajuan" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -1746,10 +1754,14 @@ const handleResetSemuaLog = async () => {
                           </span>
                         </td>
                         <td className="p-3 font-bold">
-                          {item.nilaiAngka !== "-"
-                            ? `${item.nilaiAngka} (${item.nilaiHuruf})`
-                            : "-"}
-                        </td>
+  {item.nilaiAngka !== "-"
+    ? `${item.nilaiAngka} (${hitungPredikatDariInterval(
+        item.nilaiAngka,
+        intervalHeader
+      )})`
+    : "-"}
+</td>
+
                         <td className="p-3 text-slate-600">
                           {item.catatanGuru}
                         </td>
