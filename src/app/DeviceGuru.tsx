@@ -109,10 +109,8 @@ export default function DeviceGuru({
   const [kelasSiswaBaru, setKelasSiswaBaru] = useState("");
   const [nomorTugasBaru, setNomorTugasBaru] = useState<string>("");
   const [materiTugasBaru, setMateriTugasBaru] = useState("");
-
   const [editNomorTugas, setEditNomorTugas] = useState<number | null>(null);
   const [editMateriTugas, setEditMateriTugas] = useState("");
-
   const [editId, setEditId] = useState<number | null>(null);
   const [statusGuru, setStatusGuru] = useState<"Belum Tuntas" | "Tuntas">(
     "Tuntas"
@@ -120,10 +118,8 @@ export default function DeviceGuru({
   const [nilaiHurufInput, setNilaiHurufInput] = useState("A");
   const [nilaiAngkaInput, setNilaiAngkaInput] = useState<number>(90);
   const [catatanInput, setCatatanInput] = useState("");
-
-    // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
-      // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
-  const loadDataAkademik = async (
+         // Ambil Data Tahun Pelajaran & Plotting (Admin bisa pantau semua guru)
+    const loadDataAkademik = async (
     idTpTarget?: string,
     targetGuruId: string = guruDipantauId
   ) => {
@@ -158,6 +154,7 @@ export default function DeviceGuru({
       } catch {}
       return;
     }
+
 
     let listGuruTerbaru: DataGuru[] = [];
     if (guruAktif.is_admin) {

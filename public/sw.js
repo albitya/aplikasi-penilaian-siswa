@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simonas-offline-cache-v1';
+const CACHE_NAME = 'simonas-offline-cache-v2';
 const URLS_TO_CACHE = ['/', '/guru', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
