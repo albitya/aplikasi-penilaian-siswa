@@ -33,6 +33,30 @@ type Props = {
     catatan: string
   ) => void;
 };
+const hitungPredikatDariInterval = (
+  nilaiAngka: string | number,
+  interval?: {
+    A: { min: number; max: number };
+    B: { min: number; max: number };
+    C: { min: number; max: number };
+    D: { min: number; max: number };
+  }
+) => {
+  const standar = interval || {
+    A: { min: 90, max: 100 },
+    B: { min: 80, max: 89 },
+    C: { min: 70, max: 79 },
+    D: { min: 0, max: 69 },
+  };
+  const angka = Number(nilaiAngka);
+  if (nilaiAngka === "-" || nilaiAngka === "" || isNaN(angka)) return "-";
+  if (angka >= standar.A.min && angka <= standar.A.max) return "A";
+  if (angka >= standar.B.min && angka <= standar.B.max) return "B";
+  if (angka >= standar.C.min && angka <= standar.C.max) return "C";
+  if (angka >= standar.D.min && angka <= standar.D.max) return "D";
+  return "-";
+};
+
 
 export default function DeviceGuru({
   guruAktif,
@@ -68,6 +92,7 @@ export default function DeviceGuru({
 
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
+  const [cariSiswaTuntas, setCariSiswaTuntas] = useState("");
   const [filterKelasDb, setFilterKelasDb] = useState("Semua");
   const [halamanSiswa, setHalamanSiswa] = useState(1);
   const JUMLAH_PER_HALAMAN = 40;
@@ -639,10 +664,50 @@ const handleResetSemuaLog = async () => {
     );
   };
   
-    return (
+    const [intervalHeader, setIntervalHeader] = useState({
+    A: { min: 90, max: 100 },
+    B: { min: 80, max: 89 },
+    C: { min: 70, max: 79 },
+    D: { min: 0, max: 69 },
+  });
+  const [simpanIntervalLoading, setSimpanIntervalLoading] = useState(false);
+
+  useEffect(() => {
+    const dataInterval = (tpTerpilih as any)?.interval_predikat;
+    if (dataInterval) {
+      setIntervalHeader(dataInterval);
+    }
+  }, [tpTerpilih]);
+
+  const handleSimpanIntervalHeader = async () => {
+    if (!tpTerpilih?.id) {
+      alert("Pilih Tahun Pelajaran terlebih dahulu.");
+      return;
+    }
+    for (const h of ["A", "B", "C", "D"] as const) {
+      if (intervalHeader[h].min > intervalHeader[h].max) {
+        alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
+        return;
+      }
+    }
+    setSimpanIntervalLoading(true);
+    const { error } = await supabase
+      .from("tahun_pelajaran")
+      .update({ interval_predikat: intervalHeader })
+      .eq("id", tpTerpilih.id);
+
+    if (error) {
+      alert("Gagal menyimpan interval predikat: " + error.message);
+    } else {
+      await loadDataAkademik(tpTerpilih.id);
+      alert("Interval Predikat Nilai berhasil disimpan!");
+    }
+    setSimpanIntervalLoading(false);
+  };
+
+      return (
     <div className="space-y-6">
       {/* HEADER APLIKASI */}
-            {/* HEADER APLIKASI */}
       <header className="bg-white p-4 sm:px-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3.5">
           <img
@@ -668,11 +733,10 @@ const handleResetSemuaLog = async () => {
       </header>
 
 
-      {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
+            {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-
         <div className="flex flex-wrap items-center gap-3">
-                    {guruAktif.is_admin && (
+          {guruAktif.is_admin && (
             <div>
               <label className="block text-[11px] font-bold text-indigo-700 uppercase">
                 Mode Pantau Admin
@@ -702,6 +766,7 @@ const handleResetSemuaLog = async () => {
               </select>
             </div>
           )}
+
           <div>
             <label className="block text-[11px] font-semibold text-slate-500 uppercase">
               Tahun Pelajaran
@@ -709,11 +774,15 @@ const handleResetSemuaLog = async () => {
             <select
               value={tpTerpilih?.id || ""}
               onChange={(e) => {
-                setMapelTerpilih("Semua");
-                setKelasPlottingTerpilih("Semua");
-                loadDataAkademik(e.target.value);
+                const tpBaru = listTp.find((t) => t.id === e.target.value);
+                if (tpBaru) {
+                  setTpTerpilih(tpBaru);
+                  setMapelTerpilih("Semua");
+                  setKelasPlottingTerpilih("Semua");
+                  loadDataAkademik(tpBaru.id, guruDipantauId);
+                }
               }}
-              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-slate-50 text-slate-800"
+              className="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-medium bg-white text-slate-800"
             >
               {listTp.map((tp) => (
                 <option key={tp.id} value={tp.id}>
@@ -766,6 +835,70 @@ const handleResetSemuaLog = async () => {
               ))}
             </select>
           </div>
+
+          <div className="border-t lg:border-t-0 lg:border-l border-slate-200 pt-2 lg:pt-0 lg:pl-4">
+            <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
+              Interval Predikat Nilai (Min – Max)
+            </label>
+            <div className="flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {(["A", "B", "C", "D"] as const).map((huruf) => (
+                  <div
+                    key={huruf}
+                    className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1"
+                  >
+                    <span className="text-xs font-bold text-slate-700 w-4">
+                      {huruf}:
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      title={`Minimal ${huruf}`}
+                      value={intervalHeader[huruf].min}
+                      onChange={(e) =>
+                        setIntervalHeader((prev) => ({
+                          ...prev,
+                          [huruf]: {
+                            ...prev[huruf],
+                            min: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <span className="text-slate-400 text-xs font-medium">-</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      title={`Maksimal ${huruf}`}
+                      value={intervalHeader[huruf].max}
+                      onChange={(e) =>
+                        setIntervalHeader((prev) => ({
+                          ...prev,
+                          [huruf]: {
+                            ...prev[huruf],
+                            max: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={simpanIntervalLoading}
+                onClick={handleSimpanIntervalHeader}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition disabled:opacity-50 self-stretch flex items-center"
+              >
+                {simpanIntervalLoading ? "..." : "Simpan"}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* TOMBOL KONTROL SESI LIVE HP SISWA */}
@@ -785,7 +918,7 @@ const handleResetSemuaLog = async () => {
             )}
           </div>
         )}
-      </div>
+      </div>    
       
                   {/* IDENTITAS GURU AKTIF (TAMPIL DI SEMUA TAB) */}
       <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1103,7 +1236,9 @@ const handleResetSemuaLog = async () => {
         </div>
       )}
 
-                      {tabGuru === "tuntas" && (
+      
+
+      {tabGuru === "tuntas" && (
         <div className="bg-white rounded-xl shadow-sm overflow-hidden">
           <div className="p-4 border-b bg-slate-50 flex flex-col sm:flex-row justify-between gap-3">
             <span className="font-semibold">
@@ -1115,6 +1250,27 @@ const handleResetSemuaLog = async () => {
               )}
             </span>
             <div className="flex flex-wrap gap-2 text-xs">
+
+              <div className="relative w-full sm:w-60">
+                <input
+                  type="text"
+                  value={cariSiswaTuntas}
+                  onChange={(e) => setCariSiswaTuntas(e.target.value)}
+                  placeholder="Cari nama siswa..."
+                  className="w-full pl-3 pr-7 py-1.5 bg-white border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                {cariSiswaTuntas && (
+                  <button
+                    type="button"
+                    onClick={() => setCariSiswaTuntas("")}
+                    title="Hapus pencarian"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 font-bold"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
               <select
                 value={filterSiswaTuntas}
                 onChange={(e) => setFilterSiswaTuntas(e.target.value)}
@@ -1154,7 +1310,7 @@ const handleResetSemuaLog = async () => {
                   <th className="p-3">Catatan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+                            <tbody className="divide-y">
                 {asistensiTerfilterMapel
                   .filter((d) => d.status === "Tuntas")
                   .filter(
@@ -1162,6 +1318,13 @@ const handleResetSemuaLog = async () => {
                       filterSiswaTuntas === "Semua" ||
                       d.namaSiswa === filterSiswaTuntas
                   )
+                  .filter((d) => {
+                    const kataKunci = cariSiswaTuntas.trim().toLowerCase();
+                    return (
+                      !kataKunci ||
+                      d.namaSiswa.toLowerCase().includes(kataKunci)
+                    );
+                  })
                   .map((item) => (
                     <tr key={item.id}>
                       <td className="p-3 font-medium">{item.namaSiswa}</td>
@@ -1170,12 +1333,14 @@ const handleResetSemuaLog = async () => {
                       <td className="p-3">{item.materi}</td>
                       <td className="p-3 text-slate-500">{item.tglPeriksa}</td>
                       <td className="p-3 font-bold text-emerald-700">
-                        {item.nilaiHuruf} ({item.nilaiAngka})
+                        {hitungPredikatDariInterval(item.nilaiAngka, intervalHeader)} ({item.nilaiAngka})
                       </td>
+
                       <td className="p-3 text-slate-600">{item.catatanGuru}</td>
                     </tr>
                   ))}
               </tbody>
+
             </table>
           </div>
         </div>

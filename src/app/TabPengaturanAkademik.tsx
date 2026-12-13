@@ -33,6 +33,29 @@ export default function TabPengaturanAkademik({
   const [namaGuruBaru, setNamaGuruBaru] = useState('');
   const [pinGuruBaru, setPinGuruBaru] = useState('123456');
   const [isAdminBaru, setIsAdminBaru] = useState(false);
+const hitungPredikatDariInterval = (
+  nilaiAngka: string | number,
+  interval?: {
+    A: { min: number; max: number };
+    B: { min: number; max: number };
+    C: { min: number; max: number };
+    D: { min: number; max: number };
+  }
+) => {
+  const standar = interval || {
+    A: { min: 90, max: 100 },
+    B: { min: 80, max: 89 },
+    C: { min: 70, max: 79 },
+    D: { min: 0, max: 69 },
+  };
+  const angka = Number(nilaiAngka);
+  if (nilaiAngka === "-" || nilaiAngka === "" || isNaN(angka)) return "-";
+  if (angka >= standar.A.min && angka <= standar.A.max) return "A";
+  if (angka >= standar.B.min && angka <= standar.B.max) return "B";
+  if (angka >= standar.C.min && angka <= standar.C.max) return "C";
+  if (angka >= standar.D.min && angka <= standar.D.max) return "D";
+  return "-";
+};
 
   // State Kelola Sekolah (Khusus Super Admin)
   const [listSekolah, setListSekolah] = useState<DataSekolah[]>([]);
@@ -483,65 +506,190 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
-    return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h2 className="text-lg font-bold text-slate-800 mb-4">1. Tahun Pelajaran & Semester</h2>
-        <form onSubmit={handleTambahTp} className="flex gap-2 mb-4">
-          <input
-            type="text"
-            placeholder="Contoh: 2026/2027 - Genap"
-            value={namaTpBaru}
-            onChange={(e) => setNamaTpBaru(e.target.value)}
-            className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-          >
-            Tambah
-          </button>
-        </form>
+    const [intervalPredikat, setIntervalPredikat] = useState({
+    A: { min: 90, max: 100 },
+    B: { min: 80, max: 89 },
+    C: { min: 70, max: 79 },
+    D: { min: 0, max: 69 },
+  });
+  useEffect(() => {
+    const dataInterval = (tpLokal as any)?.interval_predikat;
+    if (dataInterval) {
+      setIntervalPredikat(dataInterval);
+    }
+  }, [tpLokal]);
 
-        <div className="space-y-2">
-          {listTp.map((tp) => (
-            <div
-              key={tp.id}
-              className={`flex items-center justify-between p-3 rounded-lg border ${
-                tp.is_active ? 'bg-emerald-50 border-emerald-300' : 'bg-slate-50 border-slate-200'
-              }`}
+  const handleUbahInterval = (
+    huruf: 'A' | 'B' | 'C' | 'D',
+    batas: 'min' | 'max',
+    nilai: number
+  ) => {
+    setIntervalPredikat((prev) => ({
+      ...prev,
+      [huruf]: {
+        ...prev[huruf],
+        [batas]: nilai,
+      },
+    }));
+  };
+
+  const handleSimpanInterval = async () => {
+    if (!tpLokal?.id) {
+      alert('Pilih atau aktifkan Tahun Pelajaran terlebih dahulu.');
+      return;
+    }
+
+    for (const h of ['A', 'B', 'C', 'D'] as const) {
+      if (intervalPredikat[h].min > intervalPredikat[h].max) {
+        alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
+        return;
+      }
+    }
+
+    setLoading(true);
+    const { error } = await supabase
+      .from('tahun_pelajaran')
+      .update({ interval_predikat: intervalPredikat })
+      .eq('id', tpLokal.id);
+
+    if (error) {
+      alert('Gagal menyimpan interval predikat: ' + error.message);
+    } else {
+      await fetchData(tpLokal.id);
+      onUpdateAkademik();
+      alert('Standar Interval Predikat (A, B, C, D) berhasil disimpan!');
+    }
+    setLoading(false);
+  };
+
+
+      return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+      {/* KOLOM KIRI: TAHUN PELAJARAN & KEAMANAN PIN */}
+      <div className="space-y-6">
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-4">
+            1. Tahun Pelajaran & Semester
+          </h2>
+          <form onSubmit={handleTambahTp} className="flex gap-2 mb-4">
+            <input
+              type="text"
+              placeholder="Contoh: 2026/2027 - Genap"
+              value={namaTpBaru}
+              onChange={(e) => setNamaTpBaru(e.target.value)}
+              className="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
             >
-              <div>
-                <span className="font-semibold text-sm text-slate-800">{tp.nama_tp}</span>
-                {tp.is_active && (
-                  <span className="ml-2 text-xs bg-emerald-600 text-white px-2 py-0.5 rounded-full">
-                    Aktif
+              Tambah
+            </button>
+          </form>
+
+          <div className="space-y-2">
+            {listTp.map((tp) => (
+              <div
+                key={tp.id}
+                className={`flex items-center justify-between p-3 rounded-lg border ${
+                  tp.is_active
+                    ? 'bg-emerald-50 border-emerald-300'
+                    : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div>
+                  <span className="font-semibold text-sm text-slate-800">
+                    {tp.nama_tp}
                   </span>
+                  {tp.is_active && (
+                    <span className="ml-2 text-xs bg-emerald-600 text-white px-2 py-0.5 rounded-full">
+                      Aktif
+                    </span>
+                  )}
+                </div>
+                {!tp.is_active && (
+                  <button
+                    onClick={() => handleSetAktifTp(tp.id)}
+                    className="text-xs bg-white border border-slate-300 px-3 py-1 rounded hover:bg-slate-100"
+                  >
+                    Jadikan Aktif
+                  </button>
                 )}
               </div>
-              {!tp.is_active && (
-                <button
-                  onClick={() => handleSetAktifTp(tp.id)}
-                  className="text-xs bg-white border border-slate-300 px-3 py-1 rounded hover:bg-slate-100"
-                >
-                  Jadikan Aktif
-                </button>
-              )}
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-1">
+            2. Keamanan & Ubah PIN ({guruAktif.nama_guru})
+          </h2>
+          <p className="text-xs text-slate-500 mb-4">
+            PIN ini berlaku khusus untuk akun Anda sendiri dan tidak memengaruhi akun guru lain.
+          </p>
+
+          <form onSubmit={handleSimpanPinBaru} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  PIN Baru
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  placeholder="Minimal 4 angka..."
+                  value={pinBaru}
+                  onChange={(e) => setPinBaru(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Ulangi PIN Baru
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  placeholder="Ketik ulang PIN baru..."
+                  value={konfirmasiPinBaru}
+                  onChange={(e) => setKonfirmasiPinBaru(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
+                  required
+                />
+              </div>
             </div>
-          ))}
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
+            >
+              {loading ? 'Menyimpan...' : 'Simpan PIN Baru'}
+            </button>
+          </form>
         </div>
       </div>
 
+      {/* KOLOM KANAN: PLOTTING MAPEL & KELAS */}
       <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h2 className="text-lg font-bold text-slate-800 mb-1">2. Plotting Mapel & Kelas</h2>
+        <h2 className="text-lg font-bold text-slate-800 mb-1">
+          3. Plotting Mapel & Kelas
+        </h2>
+
         <p className="text-xs text-slate-500 mb-4">
-          Guru: <strong>{guruAktif.nama_guru}</strong> • TP: <strong className="text-blue-700">{tpLokal?.nama_tp || '-'}</strong>
+          Guru: <strong>{guruAktif.nama_guru}</strong> • TP:{' '}
+          <strong className="text-blue-700">{tpLokal?.nama_tp || '-'}</strong>
         </p>
 
-        <form onSubmit={handleSimpanPlotting} className="space-y-3 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+        <form
+          onSubmit={handleSimpanPlotting}
+          className="space-y-3 mb-6 bg-slate-50 p-4 rounded-lg border border-slate-200"
+        >
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Mata Pelajaran</label>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nama Mata Pelajaran
+            </label>
             <input
               type="text"
               placeholder="Contoh: TITL - Sistem Kendali"
@@ -599,7 +747,9 @@ export default function TabPengaturanAkademik({
           </button>
         </form>
 
-        <h3 className="text-sm font-bold text-slate-700 mb-2">Daftar Mapel & Kelas Anda</h3>
+        <h3 className="text-sm font-bold text-slate-700 mb-2">
+          Daftar Mapel & Kelas Anda
+        </h3>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
@@ -620,8 +770,12 @@ export default function TabPengaturanAkademik({
               ) : (
                 listPlotting.map((item) => (
                   <tr key={item.id} className="border-b border-slate-100">
-                    <td className="py-2 font-medium text-slate-800">{item.nama_mapel}</td>
-                    <td className="py-2 font-semibold text-blue-700">{item.nama_kelas}</td>
+                    <td className="py-2 font-medium text-slate-800">
+                      {item.nama_mapel}
+                    </td>
+                    <td className="py-2 font-semibold text-blue-700">
+                      {item.nama_kelas}
+                    </td>
                     <td className="py-2 text-center">
                       <button
                         onClick={() => handleToggleSesiLive(item)}
@@ -655,48 +809,7 @@ export default function TabPengaturanAkademik({
           </table>
         </div>
       </div>
-
-      <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-        <h2 className="text-lg font-bold text-slate-800 mb-1">3. Keamanan & Ubah PIN ({guruAktif.nama_guru})</h2>
-        <p className="text-xs text-slate-500 mb-4">
-          PIN ini berlaku khusus untuk akun Anda sendiri dan tidak memengaruhi akun guru lain.
-        </p>
-
-        <form onSubmit={handleSimpanPinBaru} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">PIN Baru</label>
-            <input
-              type="password"
-              inputMode="numeric"
-              placeholder="Minimal 4 angka..."
-              value={pinBaru}
-              onChange={(e) => setPinBaru(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Ulangi PIN Baru</label>
-            <input
-              type="password"
-              inputMode="numeric"
-              placeholder="Ketik ulang PIN baru..."
-              value={konfirmasiPinBaru}
-              onChange={(e) => setKonfirmasiPinBaru(e.target.value)}
-              className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-              required
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading}
-            className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
-          >
-            {loading ? 'Menyimpan...' : 'Simpan PIN Baru'}
-          </button>
-        </form>
-      </div>
-
+    
       {guruAktif.is_admin && (
         <div className="md:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-blue-200">
           <h2 className="text-lg font-bold text-slate-800 mb-1">4. Kelola Akun Rekan Guru (Khusus Admin)</h2>
@@ -988,5 +1101,6 @@ export default function TabPengaturanAkademik({
         </div>
       )}
     </div>
+  
   );
 }

@@ -85,6 +85,7 @@ export default function TabKehadiranNilai({
   const [bobot, setBobot] = useState<BobotNilai>(BOBOT_DEFAULT);
   const [kktp, setKktp] = useState<PengaturanKktp>(KKTP_DEFAULT);
   const [nilaiUjian, setNilaiUjian] = useState<NilaiUjianSiswa>({});
+  const [cariSiswa, setCariSiswa] = useState<string>("");
 
   const kunciPlotting = `tgl_pertemuan_${idPlottingAktif || "default"}`;
   const kunciBobot = `bobot_nilai_${idPlottingAktif || "default"}`;
@@ -148,14 +149,55 @@ export default function TabKehadiranNilai({
     } catch {}
   };
 
-  const handleUbahTanggalPertemuan = async (
+    const handleUbahTanggalPertemuan = async (
     pertemuanKe: number,
     nilaiBaru: string
   ) => {
-    let teksTampil = nilaiBaru;
+    // Jika dikosongkan/dihapus, langsung simpan kosong
+    if (!nilaiBaru.trim()) {
+      const updated = { ...tanggalPertemuan, [pertemuanKe]: "" };
+      setTanggalPertemuan(updated);
+      await simpanKePengaturan(kunciPlotting, updated);
+      return;
+    }
+
+    let teksTampil = nilaiBaru.trim();
+    let objekTanggal: Date | null = null;
+
+    // 1. Cek jika format dari kalender (YYYY-MM-DD)
     if (/^\d{4}-\d{2}-\d{2}$/.test(nilaiBaru)) {
       const [thn, bln, tgl] = nilaiBaru.split("-");
       teksTampil = `${tgl}/${bln}/${thn}`;
+      objekTanggal = new Date(Number(thn), Number(bln) - 1, Number(tgl));
+    } 
+    // 2. Cek jika diketik manual dengan format DD/MM/YYYY atau DD-MM-YYYY
+    else if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(teksTampil)) {
+      const [tgl, bln, thn] = teksTampil.split(/[\/\-]/);
+      const tglPad = tgl.padStart(2, "0");
+      const blnPad = bln.padStart(2, "0");
+      teksTampil = `${tglPad}/${blnPad}/${thn}`;
+      objekTanggal = new Date(Number(thn), Number(bln) - 1, Number(tgl));
+    }
+
+    // Validasi hari jika tanggal berhasil dikenali
+    if (objekTanggal && !isNaN(objekTanggal.getTime())) {
+      const hariKe = objekTanggal.getDay(); // 0 = Minggu/Ahad, 6 = Sabtu
+
+      // Jika hari Minggu / Ahad -> Tolak dan batal isi
+      if (hariKe === 0) {
+        alert(
+          `Tanggal ${teksTampil} bertepatan dengan hari Minggu/Ahad.\nPengisian tanggal dibatalkan.`
+        );
+        return;
+      }
+
+      // Jika hari Sabtu -> Tampilkan konfirmasi Lanjutkan (OK) / Batal
+      if (hariKe === 6) {
+        const lanjut = window.confirm(
+          `Tanggal ${teksTampil} bertepatan dengan hari Sabtu.\nApakah Anda yakin ingin melanjutkan pengisian tanggal ini?`
+        );
+        if (!lanjut) return;
+      }
     }
 
     const updated = { ...tanggalPertemuan, [pertemuanKe]: teksTampil };
@@ -191,9 +233,16 @@ export default function TabKehadiranNilai({
     await simpanKePengaturan(kunciUjian, updated);
   };
 
-    const siswaTerfilter = daftarSiswa.filter(
-    (s) => kelasHeader === "Semua" || s.kelas === kelasHeader
-  );
+      const siswaTerfilter = daftarSiswa.filter((s) => {
+    const cocokKelas = kelasHeader === "Semua" || s.kelas === kelasHeader;
+    const kataKunci = cariSiswa.trim().toLowerCase();
+    const cocokNama =
+      !kataKunci ||
+      s.nama.toLowerCase().includes(kataKunci) ||
+      (s.nisn && s.nisn.toLowerCase().includes(kataKunci));
+
+    return cocokKelas && cocokNama;
+  });
 
   const kehadiranSesuaiMapel = dataKehadiran.filter(
     (k) => k.idPlotting === idPlottingAktif
@@ -402,6 +451,32 @@ export default function TabKehadiranNilai({
               Download Excel
             </button>
           </div>
+        </div>
+        
+                {/* Kotak Pencarian Nama Siswa */}
+        <div className="px-4 py-2.5 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="relative w-full sm:w-72">
+            <input
+              type="text"
+              value={cariSiswa}
+              onChange={(e) => setCariSiswa(e.target.value)}
+              placeholder="Cari nama atau NISN siswa..."
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {cariSiswa && (
+              <button
+                type="button"
+                onClick={() => setCariSiswa("")}
+                title="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Menampilkan <b>{siswaTerfilter.length}</b> siswa
+          </span>
         </div>
 
         <div className="overflow-x-auto relative rounded-b-xl">
@@ -861,6 +936,32 @@ export default function TabKehadiranNilai({
         </div>
       </div>
 
+        {/* Kotak Pencarian Nama Siswa */}
+        <div className="px-4 py-2.5 bg-slate-50 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="relative w-full sm:w-72">
+            <input
+              type="text"
+              value={cariSiswa}
+              onChange={(e) => setCariSiswa(e.target.value)}
+              placeholder="Cari nama atau NISN siswa..."
+              className="w-full pl-3 pr-8 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            {cariSiswa && (
+              <button
+                type="button"
+                onClick={() => setCariSiswa("")}
+                title="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Menampilkan <b>{siswaTerfilter.length}</b> siswa
+          </span>
+        </div>
+             
       <div className="overflow-x-auto relative rounded-b-xl">
         <table className="min-w-max w-full text-xs sm:text-sm text-left">
           <thead className="bg-slate-50 border-b text-slate-600">

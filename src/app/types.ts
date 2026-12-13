@@ -72,6 +72,13 @@ export interface TahunPelajaran {
   nama_tp: string;
   is_active: boolean;
   created_at?: string;
+    interval_predikat?: {
+    A: { min: number; max: number };
+    B: { min: number; max: number };
+    C: { min: number; max: number };
+    D: { min: number; max: number };
+  };
+
 }
 
 export interface MasterSiswa {
