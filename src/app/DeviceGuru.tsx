@@ -1962,30 +1962,40 @@ const handleResetSemuaLog = async () => {
             );
 
             // Daftar kelas yang diampu guru ini dari plotting_mengajar
-            const kelasDiampuGuru = Array.from(
-              new Set(listPlotting.map((p) => p.nama_kelas).filter(Boolean))
-            ).sort();
+            const normKelas = (k?: string) => (k || "").trim().toLowerCase();
 
-            // Admin melihat semua kelas di sekolah; guru biasa hanya melihat kelas yang diampunya
-            const daftarKelasUntukFilter = isAdminSekolah
-              ? daftarKelasUnik
-              : kelasDiampuGuru;
+// Daftar kelas yang diampu guru ini dari plotting_mengajar
+const kelasDiampuGuru = Array.from(
+  new Set(listPlotting.map((p) => (p.nama_kelas || "").trim()).filter(Boolean))
+).sort();
 
-            // Saring daftar siswa dasar sesuai hak akses
-            const siswaSesuaiHakAkses = isAdminSekolah
-              ? daftarSiswa
-              : daftarSiswa.filter((s) => kelasDiampuGuru.includes(s.kelas));
+const setKelasDiampuNorm = new Set(kelasDiampuGuru.map(normKelas));
+
+// Admin melihat semua kelas di sekolah; guru biasa hanya melihat kelas yang diampunya
+const daftarKelasUntukFilter = isAdminSekolah
+  ? daftarKelasUnik
+  : kelasDiampuGuru;
+
+// Saring daftar siswa dasar sesuai hak akses (kebal beda huruf besar/kecil & spasi)
+const siswaSesuaiHakAkses = isAdminSekolah
+  ? daftarSiswa
+  : daftarSiswa.filter((s) => setKelasDiampuNorm.has(normKelas(s.kelas)));
+
 
             // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
-            const filterKelasAktif =
-              filterKelasDb === "Semua" ||
-              daftarKelasUntukFilter.includes(filterKelasDb)
-                ? filterKelasDb
-                : "Semua";
+            // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
+const filterKelasAktif =
+  filterKelasDb === "Semua" ||
+  daftarKelasUntukFilter.some((k) => normKelas(k) === normKelas(filterKelasDb))
+    ? filterKelasDb
+    : "Semua";
 
-            const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
-              (s) => filterKelasAktif === "Semua" || s.kelas === filterKelasAktif
-            );
+const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
+  (s) =>
+    filterKelasAktif === "Semua" ||
+    normKelas(s.kelas) === normKelas(filterKelasAktif)
+);
+
 
             const totalHalaman = Math.max(
               1,
