@@ -257,85 +257,148 @@ export default function TabKehadiranNilai({
   );
 
   const handleKetikSelPertemuan = async (
-    siswaId: number,
-    pertemuanKe: number,
-    inputHuruf: string
-  ) => {
-    if (!idPlottingAktif) return;
+  siswaId: number,
+  pertemuanKe: number,
+  inputHuruf: string
+) => {
+  if (!idPlottingAktif) return;
 
-    const kodeBaru = inputHuruf.trim().toUpperCase();
-    if (!["", "H", "S", "I", "A"].includes(kodeBaru)) return;
+  const kodeBaru = inputHuruf.trim().toUpperCase();
+  if (!["", "H", "S", "I", "A"].includes(kodeBaru)) return;
 
-    const kodePertemuan = formatKodePertemuan(pertemuanKe);
-    const cekAda = kehadiranSesuaiMapel.find(
-      (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
-    );
+  const kodePertemuan = formatKodePertemuan(pertemuanKe);
+  const cekAda = kehadiranSesuaiMapel.find(
+    (k) => k.siswaId === siswaId && k.tanggal === kodePertemuan
+  );
 
-    if (!kodeBaru) {
-      if (cekAda) {
-        const { error } = await supabase
-          .from("kehadiran")
-          .delete()
-          .eq("id", cekAda.id);
+  if (!kodeBaru) {
+    if (cekAda) {
+      setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
 
-        if (error) {
-          alert("Gagal menghapus kehadiran: " + error.message);
-          return;
-        }
-        setDataKehadiran(dataKehadiran.filter((k) => k.id !== cekAda.id));
+      if (!navigator.onLine) {
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "delete",
+          kondisi: { id: cekAda.id },
+        });
+        return;
       }
-    } else {
-      const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
-      if (cekAda) {
-        if (cekAda.status === statusBaru) return;
 
-        const { error } = await supabase
-          .from("kehadiran")
-          .update({ status: statusBaru })
-          .eq("id", cekAda.id);
+      const { error } = await supabase
+        .from("kehadiran")
+        .delete()
+        .eq("id", cekAda.id);
 
-        if (error) {
-          alert("Gagal memperbarui kehadiran: " + error.message);
-          return;
-        }
-        setDataKehadiran(
-          dataKehadiran.map((k) =>
-            k.id === cekAda.id ? { ...k, status: statusBaru } : k
-          )
-        );
-      } else {
-        const { data, error } = await supabase
-          .from("kehadiran")
-          .insert([
-            {
-              siswa_id: siswaId,
-              tanggal: kodePertemuan,
-              status: statusBaru,
-              id_plotting: idPlottingAktif,
-            },
-          ])
-          .select()
-          .single();
-
-        if (error) {
-          alert("Gagal menyimpan kehadiran: " + error.message);
-          return;
-        }
-        if (data) {
-          setDataKehadiran([
-            ...dataKehadiran,
-            {
-              id: data.id,
-              siswaId,
-              tanggal: kodePertemuan,
-              status: statusBaru,
-              idPlotting: idPlottingAktif,
-            },
-          ]);
-        }
+      if (error) {
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "delete",
+          kondisi: { id: cekAda.id },
+        });
       }
     }
-  };
+  } else {
+    const statusBaru = MAP_KODE_KE_STATUS[kodeBaru];
+    if (cekAda) {
+      if (cekAda.status === statusBaru) return;
+
+      setDataKehadiran(
+        dataKehadiran.map((k) =>
+          k.id === cekAda.id ? { ...k, status: statusBaru } : k
+        )
+      );
+
+      if (!navigator.onLine) {
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "update",
+          payload: { status: statusBaru },
+          kondisi: { id: cekAda.id },
+        });
+        return;
+      }
+
+      const { error } = await supabase
+        .from("kehadiran")
+        .update({ status: statusBaru })
+        .eq("id", cekAda.id);
+
+      if (error) {
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "update",
+          payload: { status: statusBaru },
+          kondisi: { id: cekAda.id },
+        });
+      }
+    } else {
+      const payloadBaru = {
+        siswa_id: siswaId,
+        tanggal: kodePertemuan,
+        status: statusBaru,
+        id_plotting: idPlottingAktif,
+      };
+
+      if (!navigator.onLine) {
+        setDataKehadiran([
+          ...dataKehadiran,
+          {
+            id: Date.now(),
+            siswaId,
+            tanggal: kodePertemuan,
+            status: statusBaru,
+            idPlotting: idPlottingAktif,
+          },
+        ]);
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "insert",
+          payload: payloadBaru,
+        });
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("kehadiran")
+        .insert([payloadBaru])
+        .select()
+        .single();
+
+      if (error) {
+        setDataKehadiran([
+          ...dataKehadiran,
+          {
+            id: Date.now(),
+            siswaId,
+            tanggal: kodePertemuan,
+            status: statusBaru,
+            idPlotting: idPlottingAktif,
+          },
+        ]);
+        tambahAntreanOffline({
+          tabel: "kehadiran",
+          aksi: "insert",
+          payload: payloadBaru,
+        });
+        return;
+      }
+
+      if (data) {
+        setDataKehadiran([
+          ...dataKehadiran,
+          {
+            id: data.id,
+            siswaId,
+            tanggal: kodePertemuan,
+            status: statusBaru,
+            idPlotting: idPlottingAktif,
+          },
+        ]);
+      }
+    }
+  }
+};
+
 
 
   const handleExportDaftarHadir = () => {
