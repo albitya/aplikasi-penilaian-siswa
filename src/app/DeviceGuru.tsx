@@ -1057,7 +1057,7 @@ export default function DeviceGuru({
             </select>
           </div>
 
-          <div className="border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
+          <div className="w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
             <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
               Interval Predikat Nilai (Min – Max)
             </label>
@@ -1122,7 +1122,6 @@ export default function DeviceGuru({
               </button>
             </div>
           </div>
-
         </div>
 
         {/* TOMBOL KONTROL SESI LIVE HP SISWA */}
