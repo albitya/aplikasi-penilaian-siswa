@@ -91,7 +91,7 @@ export default function DeviceGuru({
   const [filterKelasTuntas, setFilterKelasTuntas] = useState("Semua");
   const [filterSiswaTuntas, setFilterSiswaTuntas] = useState("Semua");
   const [cariSiswaTuntas, setCariSiswaTuntas] = useState("");
-  const [filterKelasDb, setFilterKelasDb] = useState("Semua");
+  const [filterKelasDb, setFilterKelasDb] = useState<string>("");
   const [halamanSiswa, setHalamanSiswa] = useState(1);
   const JUMLAH_PER_HALAMAN = 40;
   const [namaSiswaBaru, setNamaSiswaBaru] = useState("");
@@ -1977,18 +1977,22 @@ export default function DeviceGuru({
 
             // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
             // Jika filterKelasDb sebelumnya terpilih kelas yang tidak ada di daftar, fallback ke "Semua"
+            // Biarkan kosong jika belum dipilih; jika sudah dipilih tapi tidak ada di daftar, reset ke ""
             const filterKelasAktif =
               filterKelasDb === "Semua" ||
                 daftarKelasUntukFilter.some((k) => normKelas(k) === normKelas(filterKelasDb))
                 ? filterKelasDb
-                : "Semua";
+                : "";
 
-            const siswaDbTerfilter = siswaSesuaiHakAkses.filter(
-              (s) =>
-                filterKelasAktif === "Semua" ||
-                normKelas(s.kelas) === normKelas(filterKelasAktif)
-            );
-
+            // Jika belum memilih kelas (""), tampilkan array kosong []
+            const siswaDbTerfilter =
+              filterKelasAktif === ""
+                ? []
+                : siswaSesuaiHakAkses.filter(
+                  (s) =>
+                    filterKelasAktif === "Semua" ||
+                    normKelas(s.kelas) === normKelas(filterKelasAktif)
+                );
 
             const totalHalaman = Math.max(
               1,
@@ -2026,12 +2030,11 @@ export default function DeviceGuru({
                         setFilterKelasDb(e.target.value);
                         setHalamanSiswa(1);
                       }}
-                      className="border rounded px-2.5 py-1 text-xs bg-white"
+                      className="border rounded px-2.5 py-1 text-xs bg-white font-medium text-slate-700"
                     >
+                      <option value="">-- Pilih Kelas untuk Menampilkan Siswa --</option>
                       <option value="Semua">
-                        {isAdminSekolah
-                          ? "Semua Kelas"
-                          : "Semua Kelas Diampu"}
+                        {isAdminSekolah ? "Tampilkan Semua Kelas" : "Tampilkan Semua Kelas Diampu"}
                       </option>
                       {daftarKelasUntukFilter.map((kls) => (
                         <option key={kls} value={kls}>
@@ -2045,9 +2048,12 @@ export default function DeviceGuru({
                         onClick={handleHapusSemuaSiswa}
                         className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded text-xs font-semibold transition"
                       >
-                        {filterKelasAktif === "Semua"
-                          ? "Hapus Semua Siswa"
-                          : `Hapus Kelas ${filterKelasAktif}`}
+                        {filterKelasAktif === ""
+                          ? "Silakan pilih kelas pada dropdown di pojok kanan atas untuk menampilkan daftar siswa."
+                          : !isAdminSekolah && kelasDiampuGuru.length === 0
+                            ? "Anda belum mem-plotting kelas di tab Pengaturan Akademik."
+                            : "Belum ada data siswa pada kelas yang dipilih."}
+
                       </button>
                     )}
                   </div>
