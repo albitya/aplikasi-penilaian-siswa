@@ -463,18 +463,34 @@ export default function HalamanGuru() {
           <div className="bg-white p-8 rounded-xl shadow-sm text-center text-sm text-slate-500">
             Memuat data dari server...
           </div>
-        ) : (
-          <DeviceGuru
-            guruAktif={guruAktif}
-            daftarSiswa={daftarSiswa}
-            setDaftarSiswa={setDaftarSiswa}
-            daftarTugas={daftarTugas}
-            setDaftarTugas={setDaftarTugas}
-            dataAsistensi={dataAsistensi}
-            dataKehadiran={dataKehadiran}
-            setDataKehadiran={setDataKehadiran}
-            onSimpanValidasi={handleSimpanValidasi}
-          />
+                ) : (
+          <div className="space-y-3">
+            <div className="flex justify-between items-center bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 text-xs">
+              <span className="text-slate-600">
+                Login sebagai:{" "}
+                <strong className="text-slate-800">{guruAktif.nama_guru}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1 rounded-lg font-semibold transition"
+              >
+                Keluar / Ganti Akun
+              </button>
+            </div>
+
+            <DeviceGuru
+              guruAktif={guruAktif}
+              daftarSiswa={daftarSiswa}
+              setDaftarSiswa={setDaftarSiswa}
+              daftarTugas={daftarTugas}
+              setDaftarTugas={setDaftarTugas}
+              dataAsistensi={dataAsistensi}
+              dataKehadiran={dataKehadiran}
+              setDataKehadiran={setDataKehadiran}
+              onSimpanValidasi={handleSimpanValidasi}
+            />
+          </div>
         )}
       </div>
     </div>
