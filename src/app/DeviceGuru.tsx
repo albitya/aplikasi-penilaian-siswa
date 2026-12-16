@@ -969,10 +969,10 @@ export default function DeviceGuru({
       {/* BAR FILTER AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) */}
       <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          {guruAktif.is_admin && (
+          {((guruAktif as any).is_super_admin || (guruAktif as any).role === "super_admin") && (
             <div>
               <label className="block text-[11px] font-bold text-indigo-700 uppercase">
-                Mode Pantau Admin
+                Mode Pantau Super Admin
               </label>
               <select
                 value={guruDipantauId}
@@ -986,7 +986,7 @@ export default function DeviceGuru({
                 className="border-2 border-indigo-300 rounded-lg px-3 py-1.5 text-sm font-semibold bg-indigo-50 text-indigo-900"
               >
                 <option value={guruAktif.id}>
-                  Akun Saya ({guruAktif.nama_guru})
+                  Data Saya (Pribadi)
                 </option>
                 <option value="SEMUA">-- Pantau Semua Guru --</option>
                 {daftarSemuaGuru
