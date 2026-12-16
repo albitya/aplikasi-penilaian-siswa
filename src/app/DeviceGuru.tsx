@@ -770,12 +770,13 @@ export default function DeviceGuru({
     );
   };
 
-  const [intervalHeader, setIntervalHeader] = useState({
+    const [intervalHeader, setIntervalHeader] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
     D: { min: 0, max: 69 },
   });
+  const [predikatDipilih, setPredikatDipilih] = useState<"A" | "B" | "C">("A");
   const [simpanIntervalLoading, setSimpanIntervalLoading] = useState(false);
 
   useEffect(() => {
@@ -790,23 +791,35 @@ export default function DeviceGuru({
       alert("Pilih Tahun Pelajaran terlebih dahulu.");
       return;
     }
-    for (const h of ["A", "B", "C", "D"] as const) {
+
+    // Validasi hanya untuk A, B, dan C yang diinput user
+    for (const h of ["A", "B", "C"] as const) {
       if (intervalHeader[h].min > intervalHeader[h].max) {
         alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
         return;
       }
     }
 
+    // Otomatis sesuaikan batas maksimal D agar tepat di bawah minimal C
+    const intervalFinal = {
+      ...intervalHeader,
+      D: {
+        min: 0,
+        max: Math.max(0, intervalHeader.C.min - 1),
+      },
+    };
+    setIntervalHeader(intervalFinal);
+
     // Perbarui state lokal seketika agar langsung berefek di tabel nilai
     setTpTerpilih((prev: any) =>
-      prev ? { ...prev, interval_predikat: intervalHeader } : prev
+      prev ? { ...prev, interval_predikat: intervalFinal } : prev
     );
 
     if (!navigator.onLine) {
       tambahAntreanOffline({
         tabel: "tahun_pelajaran",
         aksi: "update",
-        payload: { interval_predikat: intervalHeader },
+        payload: { interval_predikat: intervalFinal },
         kondisi: { id: tpTerpilih.id },
       });
       alert(
@@ -818,14 +831,14 @@ export default function DeviceGuru({
     setSimpanIntervalLoading(true);
     const { error } = await supabase
       .from("tahun_pelajaran")
-      .update({ interval_predikat: intervalHeader })
+      .update({ interval_predikat: intervalFinal })
       .eq("id", tpTerpilih.id);
 
     if (error) {
       tambahAntreanOffline({
         tabel: "tahun_pelajaran",
         aksi: "update",
-        payload: { interval_predikat: intervalHeader },
+        payload: { interval_predikat: intervalFinal },
         kondisi: { id: tpTerpilih.id },
       });
       alert(
@@ -837,7 +850,6 @@ export default function DeviceGuru({
     }
     setSimpanIntervalLoading(false);
   };
-
 
   const [isOnline, setIsOnline] = useState(true);
   const [jumlahAntrean, setJumlahAntrean] = useState(0);
@@ -1057,66 +1069,73 @@ export default function DeviceGuru({
             </select>
           </div>
 
-          <div className="w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
+                    <div className="w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
             <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
               Interval Predikat Nilai (Min – Max)
             </label>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2">
-                {(["A", "B", "C", "D"] as const).map((huruf) => (
-                  <div
-                    key={huruf}
-                    className="flex items-center justify-between sm:justify-start gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
-                  >
-                    <span className="text-xs font-bold text-slate-700 w-5">
-                      {huruf}:
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        title={`Minimal ${huruf}`}
-                        value={intervalHeader[huruf].min}
-                        onChange={(e) =>
-                          setIntervalHeader((prev) => ({
-                            ...prev,
-                            [huruf]: {
-                              ...prev[huruf],
-                              min: Number(e.target.value),
-                            },
-                          }))
-                        }
-                        className="w-14 sm:w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                      <span className="text-slate-400 text-xs font-medium">-</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={100}
-                        title={`Maksimal ${huruf}`}
-                        value={intervalHeader[huruf].max}
-                        onChange={(e) =>
-                          setIntervalHeader((prev) => ({
-                            ...prev,
-                            [huruf]: {
-                              ...prev[huruf],
-                              max: Number(e.target.value),
-                            },
-                          }))
-                        }
-                        className="w-14 sm:w-12 text-center border border-slate-300 rounded px-1 py-0.5 text-xs bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                      />
-                    </div>
-                  </div>
-                ))}
+              {/* Grid 3 Kolom: Dropdown Predikat, Nilai Min, Nilai Max */}
+              <div className="grid grid-cols-3 gap-2">
+                {/* Kolom 1: Dropdown Predikat A, B, C */}
+                <select
+                  value={predikatDipilih}
+                  onChange={(e) =>
+                    setPredikatDipilih(e.target.value as "A" | "B" | "C")
+                  }
+                  title="Pilih Predikat"
+                  className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value="A">Predikat A</option>
+                  <option value="B">Predikat B</option>
+                  <option value="C">Predikat C</option>
+                </select>
+
+                {/* Kolom 2: Nilai Minimal */}
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Min"
+                  title={`Minimal ${predikatDipilih}`}
+                  value={intervalHeader[predikatDipilih]?.min ?? 0}
+                  onChange={(e) =>
+                    setIntervalHeader((prev) => ({
+                      ...prev,
+                      [predikatDipilih]: {
+                        ...prev[predikatDipilih],
+                        min: Number(e.target.value),
+                      },
+                    }))
+                  }
+                  className="w-full sm:w-20 text-center border border-slate-300 rounded-lg px-2 py-2 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+
+                {/* Kolom 3: Nilai Maksimal */}
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Max"
+                  title={`Maksimal ${predikatDipilih}`}
+                  value={intervalHeader[predikatDipilih]?.max ?? 0}
+                  onChange={(e) =>
+                    setIntervalHeader((prev) => ({
+                      ...prev,
+                      [predikatDipilih]: {
+                        ...prev[predikatDipilih],
+                        max: Number(e.target.value),
+                      },
+                    }))
+                  }
+                  className="w-full sm:w-20 text-center border border-slate-300 rounded-lg px-2 py-2 text-xs font-medium text-slate-700 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
               </div>
 
               <button
                 type="button"
                 disabled={simpanIntervalLoading}
                 onClick={handleSimpanIntervalHeader}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 sm:py-2 rounded-lg transition disabled:opacity-50 w-full sm:w-auto sm:self-stretch flex items-center justify-center"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 sm:py-2 rounded-lg transition disabled:opacity-50 w-full sm:w-auto sm:self-stretch flex items-center justify-center cursor-pointer"
               >
                 {simpanIntervalLoading ? "..." : "Simpan"}
               </button>

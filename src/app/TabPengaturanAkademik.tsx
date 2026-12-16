@@ -506,12 +506,14 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
-  const [intervalPredikat, setIntervalPredikat] = useState({
+    const [intervalPredikat, setIntervalPredikat] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
     D: { min: 0, max: 69 },
   });
+  const [predikatDipilih, setPredikatDipilih] = useState<'A' | 'B' | 'C'>('A');
+
   useEffect(() => {
     const dataInterval = (tpLokal as any)?.interval_predikat;
     if (dataInterval) {
@@ -539,17 +541,27 @@ export default function TabPengaturanAkademik({
       return;
     }
 
-    for (const h of ['A', 'B', 'C', 'D'] as const) {
+    for (const h of ['A', 'B', 'C'] as const) {
       if (intervalPredikat[h].min > intervalPredikat[h].max) {
         alert(`Nilai Minimal predikat ${h} tidak boleh lebih besar dari Maksimal.`);
         return;
       }
     }
 
+    // Otomatis sesuaikan batas maksimal D tepat di bawah minimal C
+    const intervalFinal = {
+      ...intervalPredikat,
+      D: {
+        min: 0,
+        max: Math.max(0, intervalPredikat.C.min - 1),
+      },
+    };
+    setIntervalPredikat(intervalFinal);
+
     setLoading(true);
     const { error } = await supabase
       .from('tahun_pelajaran')
-      .update({ interval_predikat: intervalPredikat })
+      .update({ interval_predikat: intervalFinal })
       .eq('id', tpLokal.id);
 
     if (error) {
@@ -557,11 +569,10 @@ export default function TabPengaturanAkademik({
     } else {
       await fetchData(tpLokal.id);
       onUpdateAkademik();
-      alert('Standar Interval Predikat (A, B, C, D) berhasil disimpan!');
+      alert('Standar Interval Predikat berhasil disimpan!');
     }
     setLoading(false);
   };
-
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
@@ -617,6 +628,81 @@ export default function TabPengaturanAkademik({
                 )}
               </div>
             ))}
+          </div>
+        </div>
+
+        {/* KARTU INTERVAL PREDIKAT NILAI (3 KOLOM) */}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-800 mb-1">
+            Interval Predikat Nilai
+          </h2>
+          <p className="text-xs text-slate-500 mb-4">
+            Pilih predikat A, B, atau C untuk mengatur batas nilai minimal dan maksimal. Predikat D otomatis menyesuaikan di bawah nilai minimal C.
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2.5">
+            <div className="flex-1">
+              <label className="block text-xs font-semibold text-slate-500 uppercase mb-1.5">
+                Interval Predikat (Min – Max)
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {/* Kolom 1: Dropdown Predikat A, B, C */}
+                <select
+                  value={predikatDipilih}
+                  onChange={(e) =>
+                    setPredikatDipilih(e.target.value as 'A' | 'B' | 'C')
+                  }
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                >
+                  <option value="A">Predikat A</option>
+                  <option value="B">Predikat B</option>
+                  <option value="C">Predikat C</option>
+                </select>
+
+                {/* Kolom 2: Nilai Minimal */}
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Min"
+                  value={intervalPredikat[predikatDipilih]?.min ?? 0}
+                  onChange={(e) =>
+                    handleUbahInterval(
+                      predikatDipilih,
+                      'min',
+                      Number(e.target.value)
+                    )
+                  }
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+
+                {/* Kolom 3: Nilai Maksimal */}
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Max"
+                  value={intervalPredikat[predikatDipilih]?.max ?? 0}
+                  onChange={(e) =>
+                    handleUbahInterval(
+                      predikatDipilih,
+                      'max',
+                      Number(e.target.value)
+                    )
+                  }
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm text-center font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSimpanInterval}
+              disabled={loading}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition disabled:opacity-50 w-full sm:w-auto sm:self-stretch flex items-center justify-center cursor-pointer"
+            >
+              {loading ? 'Menyimpan...' : 'Simpan'}
+            </button>
           </div>
         </div>
 
