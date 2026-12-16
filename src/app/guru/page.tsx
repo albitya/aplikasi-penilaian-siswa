@@ -351,6 +351,56 @@ export default function HalamanGuru() {
 
     await ambilData(false);
   };
+  // State untuk modal Ubah PIN
+  const [bukaModalPin, setBukaModalPin] = useState(false);
+  const [pinBaru, setPinBaru] = useState("");
+  const [konfirmasiPinBaru, setKonfirmasiPinBaru] = useState("");
+  const [loadingPin, setLoadingPin] = useState(false);
+
+  const handleSimpanPinBaru = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!guruAktif?.id) return;
+
+    const bersih = pinBaru.trim();
+    if (bersih.length < 4) {
+      alert("PIN baru minimal terdiri dari 4 angka/karakter!");
+      return;
+    }
+    if (bersih !== konfirmasiPinBaru.trim()) {
+      alert("Konfirmasi PIN tidak cocok! Periksa kembali.");
+      return;
+    }
+
+    setLoadingPin(true);
+    const { error } = await supabase
+      .from("data_guru")
+      .update({ pin: bersih })
+      .eq("id", guruAktif.id);
+
+    if (error) {
+      alert("Gagal mengubah PIN Guru: " + error.message);
+    } else {
+      // Perbarui juga PIN pada cache login offline jika ada
+      if (typeof window !== "undefined") {
+        try {
+          const rawAuth = localStorage.getItem("simonas_offline_auth");
+          if (rawAuth) {
+            const saved = JSON.parse(rawAuth);
+            localStorage.setItem(
+              "simonas_offline_auth",
+              JSON.stringify({ ...saved, pin: bersih })
+            );
+          }
+        } catch {}
+      }
+
+      setPinBaru("");
+      setKonfirmasiPinBaru("");
+      setBukaModalPin(false);
+      alert(`PIN untuk akun ${guruAktif.nama_guru} berhasil diubah!`);
+    }
+    setLoadingPin(false);
+  };
 
   const handleLogout = () => {
     if (!confirm("Keluar dari sesi guru saat ini?")) return;
@@ -499,6 +549,132 @@ export default function HalamanGuru() {
                 onClick={handleLogout}
                 className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
               >
+                            <div className="flex flex-wrap justify-between items-center gap-3 bg-white px-4 py-3 rounded-xl shadow-sm border border-slate-200">
+              {/* Sisi Kiri: Avatar Inisial + Nama + Badge + Kode Guru */}
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
+                  {(guruAktif.nama_guru || (guruAktif as { nama?: string }).nama || "G")
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">
+                      {guruAktif.nama_guru || (guruAktif as { nama?: string }).nama}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {guruAktif.is_admin || (guruAktif as { role?: string }).role === "admin"
+                        ? "Administrator"
+                        : "Guru Pengampu"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Kode Guru:{" "}
+                    <strong className="text-slate-700">
+                      {guruAktif.kode_guru}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Sisi Kanan: Tombol Ubah PIN & Tombol Logout */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBukaModalPin(true)}
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
+                >
+                  🔑 Ubah PIN
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
+                >
+                  Keluar / Ganti Akun
+                </button>
+              </div>
+            </div>
+
+            {/* POP-UP MODAL UBAH PIN */}
+            {bukaModalPin && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div className="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="text-base font-bold text-slate-800">
+                      Keamanan & Ubah PIN ({guruAktif.nama_guru})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBukaModalPin(false);
+                        setPinBaru("");
+                        setKonfirmasiPinBaru("");
+                      }}
+                      className="text-slate-400 hover:text-slate-600 text-lg font-bold px-2 cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-500 mb-4">
+                    PIN ini berlaku khusus untuk akun Anda sendiri dan tidak memengaruhi akun guru lain.
+                  </p>
+
+                  <form onSubmit={handleSimpanPinBaru} className="space-y-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        PIN Baru
+                      </label>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        placeholder="Minimal 4 angka..."
+                        value={pinBaru}
+                        onChange={(e) => setPinBaru(e.target.value)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Ulangi PIN Baru
+                      </label>
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        placeholder="Ketik ulang PIN baru..."
+                        value={konfirmasiPinBaru}
+                        onChange={(e) => setKonfirmasiPinBaru(e.target.value)}
+                        className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBukaModalPin(false);
+                          setPinBaru("");
+                          setKonfirmasiPinBaru("");
+                        }}
+                        className="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={loadingPin}
+                        className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
+                      >
+                        {loadingPin ? "Menyimpan..." : "Simpan PIN Baru"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
                 Keluar / Ganti Akun
               </button>
             </div>

@@ -26,8 +26,6 @@ export default function TabPengaturanAkademik({
   const [loading, setLoading] = useState(false);
 
   // State Ubah PIN & Kelola Guru (Admin Sekolah)
-  const [pinBaru, setPinBaru] = useState('');
-  const [konfirmasiPinBaru, setKonfirmasiPinBaru] = useState('');
   const [listGuru, setListGuru] = useState<DataGuru[]>([]);
   const [kodeGuruBaru, setKodeGuruBaru] = useState('');
   const [namaGuruBaru, setNamaGuruBaru] = useState('');
@@ -300,34 +298,6 @@ export default function TabPengaturanAkademik({
     await supabase.from('kehadiran').delete().eq('id_plotting', item.id);
     onUpdateAkademik();
     alert(`Data nilai & kehadiran untuk ${item.nama_mapel} (${item.nama_kelas}) berhasil di-reset!`);
-    setLoading(false);
-  };
-
-  const handleSimpanPinBaru = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const bersih = pinBaru.trim();
-    if (bersih.length < 4) {
-      alert('PIN baru minimal terdiri dari 4 angka/karakter!');
-      return;
-    }
-    if (bersih !== konfirmasiPinBaru.trim()) {
-      alert('Konfirmasi PIN tidak cocok! Periksa kembali.');
-      return;
-    }
-
-    setLoading(true);
-    const { error } = await supabase
-      .from('data_guru')
-      .update({ pin: bersih })
-      .eq('id', guruAktif.id);
-
-    if (error) {
-      alert('Gagal mengubah PIN Guru: ' + error.message);
-    } else {
-      setPinBaru('');
-      setKonfirmasiPinBaru('');
-      alert(`PIN untuk akun ${guruAktif.nama_guru} berhasil diubah!`);
-    }
     setLoading(false);
   };
 
@@ -706,56 +676,7 @@ export default function TabPengaturanAkademik({
               {loading ? 'Menyimpan...' : 'Simpan'}
             </button>
           </div>
-        </div>
-
-        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-800 mb-1">
-            2. Keamanan & Ubah PIN ({guruAktif.nama_guru})
-          </h2>
-          <p className="text-xs text-slate-500 mb-4">
-            PIN ini berlaku khusus untuk akun Anda sendiri dan tidak memengaruhi akun guru lain.
-          </p>
-
-          <form onSubmit={handleSimpanPinBaru} className="space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  PIN Baru
-                </label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  placeholder="Minimal 4 angka..."
-                  value={pinBaru}
-                  onChange={(e) => setPinBaru(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ulangi PIN Baru
-                </label>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  placeholder="Ketik ulang PIN baru..."
-                  value={konfirmasiPinBaru}
-                  onChange={(e) => setKonfirmasiPinBaru(e.target.value)}
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                  required
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-semibold transition"
-            >
-              {loading ? 'Menyimpan...' : 'Simpan PIN Baru'}
-            </button>
-          </form>
-        </div>
+        </div>      
       </div>
 
       {/* KOLOM KANAN: PLOTTING MAPEL & KELAS */}

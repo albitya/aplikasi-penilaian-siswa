@@ -1175,15 +1175,28 @@ export default function DeviceGuru({
 
       {/* NAVIGASI TAB UTAMA */}
       <div className="flex flex-wrap gap-2">
+                {/* 1. Pengaturan Akademik (Harus di luar & di atas tombol Database Siswa) */}
+        <button
+          onClick={() => setTabGuru("akademik")}
+          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "akademik"
+            ? "bg-emerald-600 text-white"
+            : "bg-white text-slate-700 border border-slate-300"
+            }`}
+        >
+          ⚙ Pengaturan Akademik
+        </button>
+
+        {/* 2. Database Siswa */}
         <button
           onClick={() => setTabGuru("siswa")}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "siswa"
             ? "bg-emerald-600 text-white"
-            : "bg-white text-slate-700 border"
+            : "bg-white text-slate-700 border border-slate-300"
             }`}
         >
           Database Siswa
         </button>
+
         <button
           onClick={() => setTabGuru("kehadiran")}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "kehadiran"
@@ -1239,15 +1252,7 @@ export default function DeviceGuru({
         >
           Nilai Akhir
         </button>
-        <button
-          onClick={() => setTabGuru("akademik")}
-          className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "akademik"
-            ? "bg-slate-800 text-white"
-            : "bg-white text-slate-700 border border-slate-300"
-            }`}
-        >
-          ⚙ Pengaturan Akademik
-        </button>
+        
       </div>
 
       {tabGuru === "akademik" && (
