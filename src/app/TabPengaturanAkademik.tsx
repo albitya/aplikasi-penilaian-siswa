@@ -647,16 +647,18 @@ export default function TabPengaturanAkademik({
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {/* Kolom 1: Dropdown Predikat A, B, C */}
+                                {/* Kolom 1: Dropdown Predikat A, B, C */}
                 <select
                   value={predikatDipilih}
                   onChange={(e) =>
-                    setPredikatDipilih(e.target.value as 'A' | 'B' | 'C')
+                    setPredikatDipilih(e.target.value as "A" | "B" | "C")
                   }
-                  className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold text-slate-700 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+                  title="Pilih Predikat"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-2 text-xs font-bold text-center text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                 >
-                  <option value="A">Predikat A</option>
-                  <option value="B">Predikat B</option>
-                  <option value="C">Predikat C</option>
+                  <option value="A">A</option>
+                  <option value="B">B</option>
+                  <option value="C">C</option>
                 </select>
 
                 {/* Kolom 2: Nilai Minimal */}
