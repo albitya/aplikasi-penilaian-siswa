@@ -1162,40 +1162,9 @@ export default function DeviceGuru({
         )}
       </div>
 
-      {/* IDENTITAS GURU AKTIF (TAMPIL DI SEMUA TAB) */}
-      <div className="bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
-            {((guruAktif as { nama_guru?: string; nama?: string }).nama_guru ||
-              (guruAktif as { nama?: string }).nama ||
-              "G"
-            )
-              .charAt(0)
-              .toUpperCase()}
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-slate-800">
-                {(guruAktif as { nama_guru?: string; nama?: string }).nama_guru ||
-                  (guruAktif as { nama?: string }).nama}
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {(guruAktif as { is_admin?: boolean; role?: string }).is_admin ||
-                  (guruAktif as { role?: string }).role === "admin"
-                  ? "Administrator"
-                  : "Guru Pengampu"}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              Kode Guru:{" "}
-              <strong className="text-slate-700">
-                {(guruAktif as { kode_guru?: string }).kode_guru}
-              </strong>
-            </p>
-          </div>
-        </div>
-
-        <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg self-start sm:self-auto">
+            {/* PENANDA TAB AKTIF */}
+      <div className="flex justify-end">
+        <div className="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
           Tab Aktif:{" "}
           <strong className="text-emerald-700 capitalize">
             {tabGuru.replace("_", " ")}

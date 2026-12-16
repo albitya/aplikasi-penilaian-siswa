@@ -465,15 +465,39 @@ export default function HalamanGuru() {
           </div>
                 ) : (
           <div className="space-y-3">
-            <div className="flex justify-between items-center bg-white px-4 py-2 rounded-xl shadow-sm border border-slate-200 text-xs">
-              <span className="text-slate-600">
-                Login sebagai:{" "}
-                <strong className="text-slate-800">{guruAktif.nama_guru}</strong>
-              </span>
+                        <div className="flex flex-wrap justify-between items-center gap-3 bg-white px-4 py-3 rounded-xl shadow-sm border border-slate-200">
+              {/* Sisi Kiri: Avatar Inisial + Nama + Badge + Kode Guru */}
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm flex items-center justify-center shrink-0">
+                  {(guruAktif.nama_guru || (guruAktif as { nama?: string }).nama || "G")
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-slate-800">
+                      {guruAktif.nama_guru || (guruAktif as { nama?: string }).nama}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {guruAktif.is_admin || (guruAktif as { role?: string }).role === "admin"
+                        ? "Administrator"
+                        : "Guru Pengampu"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Kode Guru:{" "}
+                    <strong className="text-slate-700">
+                      {guruAktif.kode_guru}
+                    </strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Sisi Kanan: Tombol Logout */}
               <button
                 type="button"
                 onClick={handleLogout}
-                className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1 rounded-lg font-semibold transition"
+                className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
               >
                 Keluar / Ganti Akun
               </button>
