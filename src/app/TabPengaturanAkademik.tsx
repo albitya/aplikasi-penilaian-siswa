@@ -476,7 +476,7 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
-    const [intervalPredikat, setIntervalPredikat] = useState({
+  const [intervalPredikat, setIntervalPredikat] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
@@ -574,8 +574,8 @@ export default function TabPengaturanAkademik({
               <div
                 key={tp.id}
                 className={`flex items-center justify-between p-3 rounded-lg border ${tp.is_active
-                    ? 'bg-emerald-50 border-emerald-300'
-                    : 'bg-slate-50 border-slate-200'
+                  ? 'bg-emerald-50 border-emerald-300'
+                  : 'bg-slate-50 border-slate-200'
                   }`}
               >
                 <div>
@@ -617,7 +617,7 @@ export default function TabPengaturanAkademik({
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {/* Kolom 1: Dropdown Predikat A, B, C */}
-                                {/* Kolom 1: Dropdown Predikat A, B, C */}
+                {/* Kolom 1: Dropdown Predikat A, B, C */}
                 <select
                   value={predikatDipilih}
                   onChange={(e) =>
@@ -676,7 +676,7 @@ export default function TabPengaturanAkademik({
               {loading ? 'Menyimpan...' : 'Simpan'}
             </button>
           </div>
-        </div>      
+        </div>
       </div>
 
       {/* KOLOM KANAN: PLOTTING MAPEL & KELAS */}
@@ -718,8 +718,8 @@ export default function TabPengaturanAkademik({
                   key={kls}
                   onClick={() => toggleKelas(kls)}
                   className={`px-3 py-1 rounded-full text-xs font-medium border transition ${kelasTerpilih.includes(kls)
-                      ? 'bg-blue-600 text-white border-blue-600'
-                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                     }`}
                 >
                   {kelasTerpilih.includes(kls) ? `✓ ${kls}` : kls}
@@ -787,8 +787,8 @@ export default function TabPengaturanAkademik({
                       <button
                         onClick={() => handleToggleSesiLive(item)}
                         className={`px-2.5 py-1 rounded-full font-semibold transition ${item.is_sesi_aktif
-                            ? 'bg-emerald-600 text-white animate-pulse'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          ? 'bg-emerald-600 text-white animate-pulse'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                       >
                         {item.is_sesi_aktif ? '● LIVE AKTIF' : 'Aktifkan Sesi'}

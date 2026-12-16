@@ -79,7 +79,7 @@ export default function DeviceGuru({
     | "siswa"
     | "penugasan"
     | "akademik"
-  >("siswa");
+  >("akademik");
   // --- STATE AKADEMIK (TAHUN PELAJARAN, MAPEL, KELAS) ---
   const [listTp, setListTp] = useState<TahunPelajaran[]>([]);
   const [tpTerpilih, setTpTerpilih] = useState<TahunPelajaran | null>(null);
@@ -770,7 +770,7 @@ export default function DeviceGuru({
     );
   };
 
-    const [intervalHeader, setIntervalHeader] = useState({
+  const [intervalHeader, setIntervalHeader] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
@@ -1069,7 +1069,7 @@ export default function DeviceGuru({
             </select>
           </div>
 
-                    <div className="w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
+          <div className="w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-200 pt-3 lg:pt-0 lg:pl-4">
             <label className="block text-[11px] font-semibold text-slate-500 uppercase mb-1.5">
               Interval Predikat Nilai (Min – Max)
             </label>
@@ -1077,7 +1077,7 @@ export default function DeviceGuru({
               {/* Grid 3 Kolom: Dropdown Predikat, Nilai Min, Nilai Max */}
               <div className="grid grid-cols-3 gap-2">
                 {/* Kolom 1: Dropdown Predikat A, B, C */}
-                                {/* Kolom 1: Dropdown Predikat A, B, C */}
+                {/* Kolom 1: Dropdown Predikat A, B, C */}
                 <select
                   value={predikatDipilih}
                   onChange={(e) =>
@@ -1163,7 +1163,7 @@ export default function DeviceGuru({
         )}
       </div>
 
-            {/* PENANDA TAB AKTIF */}
+      {/* PENANDA TAB AKTIF */}
       <div className="flex justify-end">
         <div className="text-xs text-slate-500 bg-white border border-slate-200 px-3 py-1.5 rounded-lg shadow-sm">
           Tab Aktif:{" "}
@@ -1175,7 +1175,7 @@ export default function DeviceGuru({
 
       {/* NAVIGASI TAB UTAMA */}
       <div className="flex flex-wrap gap-2">
-                {/* 1. Pengaturan Akademik (Harus di luar & di atas tombol Database Siswa) */}
+        {/* 1. Pengaturan Akademik (Harus di luar & di atas tombol Database Siswa) */}
         <button
           onClick={() => setTabGuru("akademik")}
           className={`px-4 py-2 rounded-lg text-sm font-medium ${tabGuru === "akademik"
@@ -1252,7 +1252,7 @@ export default function DeviceGuru({
         >
           Nilai Akhir
         </button>
-        
+
       </div>
 
       {tabGuru === "akademik" && (
