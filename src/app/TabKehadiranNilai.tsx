@@ -1022,7 +1022,7 @@ export default function TabKehadiranNilai({
             const totalHsia = Math.round((pH + pS + pI + pA) * 100) / 100;
 
             return (
-              <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-3">
+              <div className="bg-blue-100/80 border border-slate-200/80 rounded-md px-3 py-2 flex flex-wrap items-center gap-3 italic">
                 <span className="font-medium text-slate-600">
                   Persentase Kehadiran (HSIA):
                 </span>
