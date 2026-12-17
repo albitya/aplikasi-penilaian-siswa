@@ -154,7 +154,16 @@ export default function TabPengaturanAkademik({
     }
 
     if (guruAktif.is_super_admin) {
-      const [resSekolah, resAllGuru] = await Promise.all([
+      const [
+        resSekolah,
+        resAllGuru,
+        resAllSiswa,
+        resAllMasterSiswa,
+        resAllPlot,
+        resAllTugas,
+        resAllAsistensi,
+        resAllKehadiran,
+      ] = await Promise.all([
         supabase
           .from('data_sekolah')
           .select('*')
@@ -163,10 +172,88 @@ export default function TabPengaturanAkademik({
           .from('data_guru')
           .select('*')
           .order('created_at', { ascending: true }),
+        supabase.from('siswa').select('*').range(0, 9999),
+        supabase.from('master_siswa').select('*').range(0, 9999),
+        supabase.from('plotting_mengajar').select('*').range(0, 9999),
+        supabase.from('penugasan').select('*').range(0, 9999),
+        supabase.from('log_asistensi').select('*').range(0, 9999),
+        supabase.from('kehadiran').select('*').range(0, 9999),
       ]);
+
       if (resSekolah.data) setListSekolah(resSekolah.data);
       if (resAllGuru.data) setGuruPerSekolah(resAllGuru.data);
+
+      const mapGuruKeSekolah: Record<string, string> = {};
+      (resAllGuru.data || []).forEach((g: any) => {
+        if (g.id && g.sekolah_id) mapGuruKeSekolah[String(g.id)] = String(g.sekolah_id);
+        if (g.kode_guru && g.sekolah_id) mapGuruKeSekolah[String(g.kode_guru)] = String(g.sekolah_id);
+      });
+
+      const mapPlotKeSekolah: Record<string, string> = {};
+      const stats: Record<
+        string,
+        {
+          siswa: number;
+          plotting: number;
+          tugas: number;
+          asistensi: number;
+          kehadiran: number;
+        }
+      > = {};
+
+      (resSekolah.data || []).forEach((s: any) => {
+        stats[String(s.id)] = { siswa: 0, plotting: 0, tugas: 0, asistensi: 0, kehadiran: 0 };
+      });
+
+      // Hitung siswa dari master_siswa (jika ada) atau tabel siswa
+      const sumberSiswa =
+        (resAllMasterSiswa.data?.length || 0) > 0
+          ? resAllMasterSiswa.data || []
+          : resAllSiswa.data || [];
+
+      sumberSiswa.forEach((sw: any) => {
+        const sekId = String(sw.sekolah_id || '');
+        if (sekId && stats[sekId]) {
+          stats[sekId].siswa += 1;
+        }
+      });
+
+      (resAllPlot.data || []).forEach((pl: any) => {
+        const sekId = String(
+          pl.sekolah_id ||
+          mapGuruKeSekolah[String(pl.id_guru || pl.guru_id || pl.kode_guru || '')] ||
+          ''
+        );
+        if (sekId && stats[sekId]) {
+          mapPlotKeSekolah[String(pl.id)] = sekId;
+          stats[sekId].plotting += 1;
+        }
+      });
+
+      (resAllTugas.data || []).forEach((tg: any) => {
+        const sekId = String(
+          tg.sekolah_id || mapPlotKeSekolah[String(tg.id_plotting || '')] || ''
+        );
+        if (sekId && stats[sekId]) stats[sekId].tugas += 1;
+      });
+
+      (resAllAsistensi.data || []).forEach((as: any) => {
+        const sekId = String(
+          as.sekolah_id || mapPlotKeSekolah[String(as.id_plotting || '')] || ''
+        );
+        if (sekId && stats[sekId]) stats[sekId].asistensi += 1;
+      });
+
+      (resAllKehadiran.data || []).forEach((kh: any) => {
+        const sekId = String(
+          kh.sekolah_id || mapPlotKeSekolah[String(kh.id_plotting || '')] || ''
+        );
+        if (sekId && stats[sekId]) stats[sekId].kehadiran += 1;
+      });
+
+      setStatistikSekolah(stats);
     }
+
   };
 
   useEffect(() => {
@@ -1248,7 +1335,7 @@ export default function TabPengaturanAkademik({
                   );
                 })}
               </tbody>
-                        </table>
+            </table>
           </div>
 
           {/* MONITORING AKTIVITAS GLOBAL SEKOLAH */}
