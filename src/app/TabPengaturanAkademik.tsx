@@ -1136,10 +1136,10 @@ export default function TabPengaturanAkademik({
                             <span
                               key={g.id}
                               className={
-                                'group inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] border transition ' +
+                                'group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] border transition ' +
                                 (g.is_admin
                                   ? 'bg-indigo-50 text-indigo-800 border-indigo-200 font-medium'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300')
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40')
                               }
                             >
                               <span>
@@ -1178,7 +1178,7 @@ export default function TabPengaturanAkademik({
                                   type="button"
                                   onClick={() => handleToggleAdminSuperAdmin(g)}
                                   disabled={loading}
-                                  className="hidden group-hover:inline-block ml-1 text-emerald-600 hover:text-emerald-700 hover:underline font-semibold text-[10px]"
+                                  className="ml-1 px-1.5 py-0.5 rounded text-emerald-700 bg-emerald-100/70 hover:bg-emerald-200 font-semibold text-[10px] opacity-60 group-hover:opacity-100 transition"
                                   title={'Jadikan ' + g.nama_guru + ' sebagai Admin'}
                                 >
                                   + Admin
@@ -1186,6 +1186,7 @@ export default function TabPengaturanAkademik({
                               )}
                             </span>
                           ))}
+
 
                         </div>
                       </td>
