@@ -1248,7 +1248,78 @@ export default function TabPengaturanAkademik({
                   );
                 })}
               </tbody>
-            </table>
+                        </table>
+          </div>
+
+          {/* MONITORING AKTIVITAS GLOBAL SEKOLAH */}
+          <div className="mt-6 pt-5 border-t border-indigo-200">
+            <h3 className="text-sm font-bold text-indigo-900 mb-1">
+              6. Monitoring Aktivitas Penggunaan Tiap Sekolah
+            </h3>
+            <p className="text-xs text-slate-500 mb-3">
+              Ringkasan agregat aktivitas pembelajaran (hanya menampilkan jumlah aktivitas tanpa membuka data nilai sensitif).
+            </p>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
+                    <th className="py-2 px-2">Sekolah</th>
+                    <th className="py-2 px-2 text-center">Guru</th>
+                    <th className="py-2 px-2 text-center">Siswa</th>
+                    <th className="py-2 px-2 text-center">Kelas/Mapel</th>
+                    <th className="py-2 px-2 text-center">Tugas</th>
+                    <th className="py-2 px-2 text-center">Penilaian</th>
+                    <th className="py-2 px-2 text-center">Presensi</th>
+                    <th className="py-2 px-2 text-right">Keaktifan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {listSekolah.map((s) => {
+                    const jmlGuru = guruPerSekolah.filter(
+                      (g) => g.sekolah_id === s.id
+                    ).length;
+                    const st = statistikSekolah[s.id] || {
+                      siswa: 0,
+                      plotting: 0,
+                      tugas: 0,
+                      asistensi: 0,
+                      kehadiran: 0,
+                    };
+                    const totalAktivitas =
+                      st.plotting + st.tugas + st.asistensi + st.kehadiran;
+
+                    return (
+                      <tr key={s.id} className="border-b border-slate-100">
+                        <td className="py-2 px-2">
+                          <div className="font-bold text-slate-800">{s.nama_sekolah}</div>
+                          <div className="text-[10px] text-indigo-600 font-medium">
+                            {s.kode_sekolah}
+                          </div>
+                        </td>
+                        <td className="py-2 px-2 text-center font-medium">{jmlGuru}</td>
+                        <td className="py-2 px-2 text-center font-medium">{st.siswa}</td>
+                        <td className="py-2 px-2 text-center font-medium">{st.plotting}</td>
+                        <td className="py-2 px-2 text-center font-medium">{st.tugas}</td>
+                        <td className="py-2 px-2 text-center font-medium">{st.asistensi}</td>
+                        <td className="py-2 px-2 text-center font-medium">{st.kehadiran}</td>
+                        <td className="py-2 px-2 text-right">
+                          {totalAktivitas > 0 ? (
+                            <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-semibold">
+                              Aktif Digunakan
+                            </span>
+                          ) : (
+                            <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-[10px]">
+                              Belum Ada Aktivitas
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
