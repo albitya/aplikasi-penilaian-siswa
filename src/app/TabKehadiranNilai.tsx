@@ -24,6 +24,10 @@ type BobotNilai = {
   tugas: number;
   uts: number;
   uas: number;
+  persenHadir?: number;
+  persenSakit?: number;
+  persenIzin?: number;
+  persenAlpa?: number;
 };
 
 type PengaturanKktp = {
@@ -44,6 +48,10 @@ const BOBOT_DEFAULT: BobotNilai = {
   tugas: 20,
   uts: 30,
   uas: 40,
+  persenHadir: 90,
+  persenSakit: 5,
+  persenIzin: 3.5,
+  persenAlpa: 1.5,
 };
 
 const KKTP_DEFAULT: PengaturanKktp = {
@@ -57,6 +65,7 @@ const MAP_KODE_KE_STATUS: Record<string, "Hadir" | "Sakit" | "Izin" | "Alpa"> = 
   I: "Izin",
   A: "Alpa",
 };
+
 
 const MAP_STATUS_KE_KODE: Record<string, string> = {
   Hadir: "H",
@@ -420,7 +429,35 @@ export default function TabKehadiranNilai({
     }
   };
 
+    const handleEnterSelPertemuan = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    indexSiswa: number,
+    pertemuanKe: number
+  ) => {
+    let targetRow = indexSiswa;
+    let targetCol = pertemuanKe;
 
+    if (e.key === "Enter" || e.key === "ArrowDown") {
+      targetRow = indexSiswa + 1;
+    } else if (e.key === "ArrowUp") {
+      targetRow = indexSiswa - 1;
+    } else if (e.key === "ArrowRight") {
+      targetCol = pertemuanKe + 1;
+    } else if (e.key === "ArrowLeft") {
+      targetCol = pertemuanKe - 1;
+    } else {
+      return;
+    }
+
+    e.preventDefault();
+    const targetInput = document.querySelector<HTMLInputElement>(
+      `input[data-absen-row="${targetRow}"][data-absen-col="${targetCol}"]`
+    );
+    if (targetInput) {
+      targetInput.focus();
+      targetInput.select();
+    }
+  };
 
   const handleExportDaftarHadir = () => {
     const headerBaris1: (string | number)[] = [
@@ -711,9 +748,12 @@ export default function TabKehadiranNilai({
                           key={pertemuan}
                           className={`p-0 border-r transition ${warnaSel}`}
                         >
-                          <input
+                          
+                                                    <input
                             type="text"
                             maxLength={1}
+                            data-absen-row={idx}
+                            data-absen-col={pertemuan}
                             value={kode}
                             placeholder="-"
                             onFocus={(e) => e.target.select()}
@@ -724,13 +764,12 @@ export default function TabKehadiranNilai({
                                 e.target.value
                               )
                             }
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.currentTarget.blur();
-                              }
-                            }}
+                            onKeyDown={(e) =>
+                              handleEnterSelPertemuan(e, idx, pertemuan)
+                            }
                             className="w-full h-8 text-center uppercase bg-transparent outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500 placeholder:text-slate-300"
                           />
+
                         </td>
                       );
                     })}
@@ -804,17 +843,28 @@ export default function TabKehadiranNilai({
         ? Math.min(100, Math.round((totalNilaiTugas / totalTugas) * 10) / 10)
         : 0;
 
-    const absenSiswa = kehadiranSesuaiMapel.filter(
+        const absenSiswa = kehadiranSesuaiMapel.filter(
       (k) => k.siswaId === siswa.id && k.tanggal.startsWith("P-")
     );
     const jmlHadir = absenSiswa.filter((k) => k.status === "Hadir").length;
+    const jmlSakit = absenSiswa.filter((k) => k.status === "Sakit").length;
+    const jmlIzin = absenSiswa.filter((k) => k.status === "Izin").length;
+    const jmlAlpa = absenSiswa.filter((k) => k.status === "Alpa").length;
+
+    const pH = Number(bobot.persenHadir ?? 90);
+    const pS = Number(bobot.persenSakit ?? 5);
+    const pI = Number(bobot.persenIzin ?? 3.5);
+    const pA = Number(bobot.persenAlpa ?? 1.5);
+
+    const totalPoinKehadiran =
+      jmlHadir * pH + jmlSakit * pS + jmlIzin * pI + jmlAlpa * pA;
 
     const nilaiKehadiran =
       jumlahTanggalTerisi > 0
         ? Math.min(
-          100,
-          Math.round((jmlHadir / jumlahTanggalTerisi) * 100 * 10) / 10
-        )
+            100,
+            Math.round((totalPoinKehadiran / jumlahTanggalTerisi) * 10) / 10
+          )
         : 0;
 
     const utsStr = nilaiUjian[siswa.id]?.uts ?? "";
@@ -898,67 +948,158 @@ export default function TabKehadiranNilai({
           </button>
         </div>
 
-        {/* PENGATURAN BOBOT PERSENTASE PENILAIAN */}
-        <div className="bg-white p-3 rounded-lg border border-slate-200 flex flex-wrap items-center gap-3 text-xs">
-          <span className="font-semibold text-slate-700">
-            Bobot Penilaian (%):
-          </span>
-          <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">Kehadiran</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={bobot.kehadiran}
-              onChange={(e) => handleUbahBobot("kehadiran", e.target.value)}
-              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
-            />
-            <span>%</span>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">Tugas</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={bobot.tugas}
-              onChange={(e) => handleUbahBobot("tugas", e.target.value)}
-              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
-            />
-            <span>%</span>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">UTS</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={bobot.uts}
-              onChange={(e) => handleUbahBobot("uts", e.target.value)}
-              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
-            />
-            <span>%</span>
-          </label>
-          <label className="flex items-center gap-1.5">
-            <span className="text-slate-600">UAS</span>
-            <input
-              type="number"
-              min={0}
-              max={100}
-              value={bobot.uas}
-              onChange={(e) => handleUbahBobot("uas", e.target.value)}
-              className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
-            />
-            <span>%</span>
-          </label>
-          <span
-            className={`ml-auto px-2.5 py-1 rounded font-semibold ${totalBobot === 100
-                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                : "bg-rose-50 text-rose-700 border border-rose-200"
+                {/* PENGATURAN BOBOT PERSENTASE PENILAIAN */}
+        <div className="bg-white p-3 rounded-lg border border-slate-200 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-slate-700">
+              Bobot Penilaian (%):
+            </span>
+            <label className="flex items-center gap-1.5">
+              <span className="text-slate-600">Kehadiran</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={bobot.kehadiran}
+                onChange={(e) => handleUbahBobot("kehadiran", e.target.value)}
+                className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+              />
+              <span>%</span>
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-slate-600">Tugas</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={bobot.tugas}
+                onChange={(e) => handleUbahBobot("tugas", e.target.value)}
+                className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+              />
+              <span>%</span>
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-slate-600">UTS</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={bobot.uts}
+                onChange={(e) => handleUbahBobot("uts", e.target.value)}
+                className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+              />
+              <span>%</span>
+            </label>
+            <label className="flex items-center gap-1.5">
+              <span className="text-slate-600">UAS</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={bobot.uas}
+                onChange={(e) => handleUbahBobot("uas", e.target.value)}
+                className="w-14 border rounded px-1.5 py-1 text-center font-semibold"
+              />
+              <span>%</span>
+            </label>
+            <span
+              className={`ml-auto px-2.5 py-1 rounded font-semibold ${
+                totalBobot === 100
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-rose-50 text-rose-700 border border-rose-200"
               }`}
-          >
-            Total Bobot: {totalBobot}% {totalBobot !== 100 && "(Harus 100%)"}
-          </span>
+            >
+              Total Bobot: {totalBobot}% {totalBobot !== 100 && "(Harus 100%)"}
+            </span>
+          </div>
+
+          {/* SUB-PENGATURAN PERSENTASE H, S, I, A */}
+          {(() => {
+            const pH = Number(bobot.persenHadir ?? 90);
+            const pS = Number(bobot.persenSakit ?? 5);
+            const pI = Number(bobot.persenIzin ?? 3.5);
+            const pA = Number(bobot.persenAlpa ?? 1.5);
+            const totalHsia = Math.round((pH + pS + pI + pA) * 100) / 100;
+
+            return (
+              <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                <span className="font-medium text-slate-600">
+                  Persentase Kehadiran (HSIA):
+                </span>
+                <label className="flex items-center gap-1">
+                  <span className="text-emerald-700 font-medium">~ Hadir:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={0}
+                    max={100}
+                    value={bobot.persenHadir ?? 90}
+                    onChange={(e) =>
+                      handleUbahBobot("persenHadir", e.target.value)
+                    }
+                    className="w-14 border rounded px-1.5 py-1 text-center font-semibold text-emerald-800 bg-emerald-50/40"
+                  />
+                  <span>%</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <span className="text-amber-700 font-medium">~ Sakit:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={0}
+                    max={100}
+                    value={bobot.persenSakit ?? 5}
+                    onChange={(e) =>
+                      handleUbahBobot("persenSakit", e.target.value)
+                    }
+                    className="w-14 border rounded px-1.5 py-1 text-center font-semibold text-amber-800 bg-amber-50/40"
+                  />
+                  <span>%</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <span className="text-blue-700 font-medium">~ Izin:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={0}
+                    max={100}
+                    value={bobot.persenIzin ?? 3.5}
+                    onChange={(e) =>
+                      handleUbahBobot("persenIzin", e.target.value)
+                    }
+                    className="w-14 border rounded px-1.5 py-1 text-center font-semibold text-blue-800 bg-blue-50/40"
+                  />
+                  <span>%</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <span className="text-rose-700 font-medium">~ Alpa:</span>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={0}
+                    max={100}
+                    value={bobot.persenAlpa ?? 1.5}
+                    onChange={(e) =>
+                      handleUbahBobot("persenAlpa", e.target.value)
+                    }
+                    className="w-14 border rounded px-1.5 py-1 text-center font-semibold text-rose-800 bg-rose-50/40"
+                  />
+                  <span>%</span>
+                </label>
+
+                <span
+                  className={`ml-auto px-2.5 py-1 rounded text-[11px] font-semibold ${
+                    totalHsia === 100
+                      ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                      : "bg-rose-50 text-rose-700 border border-rose-200"
+                  }`}
+                >
+                  Total H, S, I, A: {totalHsia}%{" "}
+                  {totalHsia !== 100 && "(Total H, S, I, A adalah 100%)"}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* PENGATURAN KKTP & ISTILAH KETERCAPAIAN */}
@@ -1154,8 +1295,8 @@ export default function TabKehadiranNilai({
                 <td className="p-3 text-center">
                   <span
                     className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${r.isTercapai
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-rose-100 text-rose-800"
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-rose-100 text-rose-800"
                       }`}
                   >
                     {r.statusKktp}
