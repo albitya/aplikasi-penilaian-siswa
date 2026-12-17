@@ -1373,8 +1373,6 @@ export default function TabPengaturanAkademik({
                       asistensi: 0,
                       kehadiran: 0,
                     };
-                    const totalAktivitas =
-                      st.plotting + st.tugas + st.asistensi + st.kehadiran;
 
                     return (
                       <tr key={s.id} className="border-b border-slate-100">
@@ -1389,22 +1387,13 @@ export default function TabPengaturanAkademik({
                         <td className="py-2 px-2 text-center font-medium">{st.plotting}</td>
                         <td className="py-2 px-2 text-center font-medium">{st.tugas}</td>
                         <td className="py-2 px-2 text-center font-medium">{st.asistensi}</td>
-                        <td className="py-2 px-2 text-center font-medium">{st.kehadiran}</td>
-                        <td className="py-2 px-2 text-right">
-                          {totalAktivitas > 0 ? (
-                            <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-semibold">
-                              Aktif Digunakan
-                            </span>
-                          ) : (
-                            <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full text-[10px]">
-                              Belum Ada Aktivitas
-                            </span>
-                          )}
-                        </td>
+                        {/* <td className="py-2 px-2 text-center font-medium">{st.kehadiran}</td> */}
+                        {/* <td className="py-2 px-2 text-right">...</td> */}
                       </tr>
                     );
                   })}
                 </tbody>
+
               </table>
             </div>
           </div>
