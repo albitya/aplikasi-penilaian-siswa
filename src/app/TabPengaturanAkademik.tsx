@@ -1357,7 +1357,7 @@ export default function TabPengaturanAkademik({
                     <th className="py-2 px-2 text-center">Kelas/Mapel</th>
                     <th className="py-2 px-2 text-center">Tugas</th>
                     <th className="py-2 px-2 text-center">Penilaian</th>
-                    <th className="py-2 px-2 text-center">Presensi</th>
+                    {/* <th className="py-2 px-2 text-center">Presensi</th> */}
                     {/* <th className="py-2 px-2 text-right">Keaktifan</th> */}
                   </tr>
                 </thead>
