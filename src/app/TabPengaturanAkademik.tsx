@@ -58,11 +58,24 @@ export default function TabPengaturanAkademik({
   // State Kelola Sekolah (Khusus Super Admin)
   const [listSekolah, setListSekolah] = useState<DataSekolah[]>([]);
   const [guruPerSekolah, setGuruPerSekolah] = useState<DataGuru[]>([]);
+  const [statistikSekolah, setStatistikSekolah] = useState<
+    Record<
+      string,
+      {
+        siswa: number;
+        plotting: number;
+        tugas: number;
+        asistensi: number;
+        kehadiran: number;
+      }
+    >
+  >({});
   const [kodeSekolahBaru, setKodeSekolahBaru] = useState('');
   const [namaSekolahBaru, setNamaSekolahBaru] = useState('');
   const [kodeAdminSekolahBaru, setKodeAdminSekolahBaru] = useState('admin');
   const [namaAdminSekolahBaru, setNamaAdminSekolahBaru] = useState('');
   const [pinAdminSekolahBaru, setPinAdminSekolahBaru] = useState('123456');
+
 
   const fetchData = async (targetTpId?: string) => {
     let queryTp = supabase
