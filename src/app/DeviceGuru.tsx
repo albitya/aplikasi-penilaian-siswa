@@ -561,6 +561,7 @@ export default function DeviceGuru({
           nisn: String(r["NISN"] || r["nisn"] || "").trim(),
           nama: String(r["Nama Siswa"] || r["Nama"] || "").trim(),
           kelas: String(r["Kelas"] || r["kelas"] || "").trim(),
+          sekolah_id: guruAktif?.sekolah_id || null, // <-- WAJIB DIISI agar tidak terfilter ambilData
         }))
         .filter((s) => s.nisn !== "" && s.nama !== "" && s.kelas !== "");
 
@@ -569,19 +570,38 @@ export default function DeviceGuru({
         return;
       }
 
+      // 1. Simpan ke tabel siswa (beserta sekolah_id)
       const { data, error } = await supabase
         .from("siswa")
         .upsert(baru, { onConflict: "nisn" })
         .select();
 
-      // Sinkronkan massal ke master_siswa & rombel_siswa
-      await supabase.from("master_siswa").upsert(
-        baru.map((b) => ({ nisn: b.nisn, nama_siswa: b.nama })),
+      if (error) {
+        alert("Gagal menyimpan ke tabel siswa: " + error.message);
+        e.target.value = "";
+        return;
+      }
+
+      // 2. Sinkronkan ke master_siswa
+      const { error: errMaster } = await supabase.from("master_siswa").upsert(
+        baru.map((b) => ({
+          nisn: b.nisn,
+          nama_siswa: b.nama,
+          status: "Aktif",
+          sekolah_id: guruAktif?.sekolah_id || null,
+        })),
         { onConflict: "nisn" }
       );
 
+      if (errMaster) {
+        alert("Gagal menyimpan ke master_siswa: " + errMaster.message);
+        e.target.value = "";
+        return;
+      }
+
+      // 3. Sinkronkan ke rombel_siswa
       if (tpTerpilih) {
-        await supabase.from("rombel_siswa").upsert(
+        const { error: errRombel } = await supabase.from("rombel_siswa").upsert(
           baru.map((b) => ({
             nisn: b.nisn,
             id_tp: tpTerpilih.id,
@@ -589,16 +609,40 @@ export default function DeviceGuru({
           })),
           { onConflict: "nisn,id_tp" }
         );
+
+        if (errRombel) {
+          alert("Gagal menyimpan ke rombel_siswa: " + errRombel.message);
+          e.target.value = "";
+          return;
+        }
       }
 
-      if (error) {
-        alert("Gagal mengimpor Excel: " + error.message);
-      } else if (data) {
-        const resAll = await supabase
+            // 4. Muat ulang data resmi sesuai sekolah_id & perbarui cache localStorage
+      if (data) {
+        let queryAll = supabase
           .from("siswa")
           .select("*")
-          .order("nama", { ascending: true });
-        if (resAll.data) setDaftarSiswa(resAll.data);
+          .order("nama", { ascending: true })
+          .range(0, 4999);
+
+        if (guruAktif?.sekolah_id) {
+          queryAll = queryAll.eq("sekolah_id", guruAktif.sekolah_id);
+        }
+
+        const resAll = await queryAll;
+        if (resAll.data) {
+          setDaftarSiswa(resAll.data);
+          if (guruAktif?.id && typeof window !== "undefined") {
+            try {
+              const cacheKey = `simonas_cache_data_${guruAktif.id}`;
+              const lama = JSON.parse(localStorage.getItem(cacheKey) || "{}");
+              localStorage.setItem(
+                cacheKey,
+                JSON.stringify({ ...lama, daftarSiswa: resAll.data })
+              );
+            } catch {}
+          }
+        }
         alert(`Berhasil mengimpor ${data.length} data siswa ke Supabase!`);
       }
       e.target.value = "";
