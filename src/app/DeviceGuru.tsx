@@ -617,7 +617,7 @@ export default function DeviceGuru({
         }
       }
 
-            // 4. Muat ulang data resmi sesuai sekolah_id & perbarui cache localStorage
+      // 4. Muat ulang data resmi sesuai sekolah_id & perbarui cache localStorage
       if (data) {
         let queryAll = supabase
           .from("siswa")
@@ -640,7 +640,7 @@ export default function DeviceGuru({
                 cacheKey,
                 JSON.stringify({ ...lama, daftarSiswa: resAll.data })
               );
-            } catch {}
+            } catch { }
           }
         }
         alert(`Berhasil mengimpor ${data.length} data siswa ke Supabase!`);

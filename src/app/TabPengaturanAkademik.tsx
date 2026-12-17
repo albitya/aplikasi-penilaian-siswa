@@ -422,10 +422,59 @@ export default function TabPengaturanAkademik({
     await fetchData(tpLokal?.id);
   };
 
+  const handleHapusSekolah = async (s: any) => {
+    if (!guruAktif.is_super_admin) {
+      alert('Akses ditolak: Hanya Super Admin yang dapat menghapus sekolah.');
+      return;
+    }
+
+    if (s.id === guruAktif.sekolah_id) {
+      alert('Anda tidak dapat menghapus sekolah utama Anda sendiri.');
+      return;
+    }
+
+    const ketikKode = prompt(
+      `PERINGATAN: Menghapus sekolah "${s.nama_sekolah}" akan menghapus seluruh akun guru dan data di dalamnya secara permanen.\n\nKetik "${s.kode_sekolah}" untuk melanjutkan:`
+    );
+
+    if (ketikKode !== s.kode_sekolah) {
+      if (ketikKode !== null) {
+        alert('Kode sekolah tidak cocok. Penghapusan dibatalkan.');
+      }
+      return;
+    }
+
+    setLoading(true);
+
+    // 1. Bersihkan data terkait sekolah ini agar tidak kena error Foreign Key
+    await supabase.from('data_guru').delete().eq('sekolah_id', s.id);
+    await supabase.from('siswa').delete().eq('sekolah_id', s.id);
+    await supabase.from('master_siswa').delete().eq('sekolah_id', s.id);
+
+    // 2. Hapus sekolah dari tabel data_sekolah
+    const { error } = await supabase
+      .from('data_sekolah')
+      .delete()
+      .eq('id', s.id);
+
+    if (error) {
+      alert(
+        'Gagal menghapus sekolah (masih ada data akademik terkait): ' +
+        error.message
+      );
+    } else {
+      await fetchData(tpLokal?.id);
+      alert(`Sekolah "${s.nama_sekolah}" berhasil dihapus permanen.`);
+    }
+
+    setLoading(false);
+  };
+
   const handleResetPinGuru = async (
     targetGuru: DataGuru,
     mode: 'admin' | 'super_admin' = 'admin'
   ) => {
+
     if (mode === 'admin') {
       if (!guruAktif.is_admin) {
         alert('Akses ditolak: Hanya Admin yang dapat mereset PIN.');
@@ -476,12 +525,52 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
+  const handleToggleAdminSuperAdmin = async (targetGuru: DataGuru) => {
+    if (!guruAktif.is_super_admin) {
+      alert('Akses ditolak: Hanya Super Admin yang dapat melakukan tindakan ini.');
+      return;
+    }
+
+    if (targetGuru.id === guruAktif.id) {
+      alert('Anda tidak dapat mencabut status Admin akun Anda sendiri.');
+      return;
+    }
+
+    const statusBaru = !targetGuru.is_admin;
+    const pesanKonfirmasi = statusBaru
+      ? `Jadikan "${targetGuru.nama_guru}" (${targetGuru.kode_guru}) sebagai Admin Sekolah?`
+      : `Yakin ingin mencabut status Admin dari "${targetGuru.nama_guru}" (${targetGuru.kode_guru})? Akun akan kembali menjadi guru biasa.`;
+
+    if (!confirm(pesanKonfirmasi)) return;
+
+    setLoading(true);
+
+    const { error } = await supabase
+      .from('data_guru')
+      .update({ is_admin: statusBaru })
+      .eq('id', targetGuru.id);
+
+    if (error) {
+      alert('Gagal mengubah status Admin: ' + error.message);
+    } else {
+      await fetchData(tpLokal?.id);
+      alert(
+        statusBaru
+          ? `Berhasil! ${targetGuru.nama_guru} sekarang menjadi Admin.`
+          : `Berhasil! Status Admin ${targetGuru.nama_guru} telah dicabut.`
+      );
+    }
+
+    setLoading(false);
+  };
+
   const [intervalPredikat, setIntervalPredikat] = useState({
     A: { min: 90, max: 100 },
     B: { min: 80, max: 89 },
     C: { min: 70, max: 79 },
     D: { min: 0, max: 69 },
   });
+
   const [predikatDipilih, setPredikatDipilih] = useState<'A' | 'B' | 'C'>('A');
 
   useEffect(() => {
@@ -1047,10 +1136,10 @@ export default function TabPengaturanAkademik({
                             <span
                               key={g.id}
                               className={
-                                'inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] border ' +
+                                'group inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] border transition ' +
                                 (g.is_admin
                                   ? 'bg-indigo-50 text-indigo-800 border-indigo-200 font-medium'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200')
+                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300')
                               }
                             >
                               <span>
@@ -1059,18 +1148,45 @@ export default function TabPengaturanAkademik({
                               </span>
 
                               {guruAktif.is_super_admin && g.is_admin && (
+                                <span className="inline-flex items-center gap-1 ml-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleResetPinGuru(g, 'super_admin')}
+                                    disabled={loading}
+                                    className="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold text-[10px] transition"
+                                    title={'Reset PIN Admin ' + g.nama_guru + ' ke 123456'}
+                                  >
+                                    Reset PIN
+                                  </button>
+
+                                  {g.id !== guruAktif.id && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleToggleAdminSuperAdmin(g)}
+                                      disabled={loading}
+                                      className="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold text-[10px] transition"
+                                      title={'Cabut status Admin ' + g.nama_guru}
+                                    >
+                                      Cabut Admin
+                                    </button>
+                                  )}
+                                </span>
+                              )}
+
+                              {guruAktif.is_super_admin && !g.is_admin && (
                                 <button
                                   type="button"
-                                  onClick={() => handleResetPinGuru(g, 'super_admin')}
+                                  onClick={() => handleToggleAdminSuperAdmin(g)}
                                   disabled={loading}
-                                  className="ml-1 px-1.5 py-0.5 rounded bg-amber-500 hover:bg-amber-600 text-white font-semibold text-[10px] transition"
-                                  title={'Reset PIN Admin ' + g.nama_guru + ' ke 123456'}
+                                  className="hidden group-hover:inline-block ml-1 text-emerald-600 hover:text-emerald-700 hover:underline font-semibold text-[10px]"
+                                  title={'Jadikan ' + g.nama_guru + ' sebagai Admin'}
                                 >
-                                  Reset PIN Admin
+                                  + Admin
                                 </button>
                               )}
                             </span>
                           ))}
+
                         </div>
                       </td>
                       <td className="py-2.5">
@@ -1086,18 +1202,34 @@ export default function TabPengaturanAkademik({
                       </td>
                       <td className="py-2.5 text-right">
                         {s.id !== guruAktif.sekolah_id && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatusSekolah(s)}
-                            className={
-                              'hover:underline font-medium ' +
-                              (s.is_active ? 'text-amber-600' : 'text-emerald-600')
-                            }
-                          >
-                            {s.is_active ? 'Nonaktifkan' : 'Aktifkan Kembali'}
-                          </button>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatusSekolah(s)}
+                              disabled={loading}
+                              className={
+                                'hover:underline font-medium ' +
+                                (s.is_active ? 'text-amber-600' : 'text-emerald-600')
+                              }
+                            >
+                              {s.is_active ? 'Nonaktifkan' : 'Aktifkan Kembali'}
+                            </button>
+
+                            {!s.is_active && (
+                              <button
+                                type="button"
+                                onClick={() => handleHapusSekolah(s)}
+                                disabled={loading}
+                                className="text-rose-600 hover:text-rose-700 hover:underline font-semibold text-[11px]"
+                                title={`Hapus permanen ${s.nama_sekolah}`}
+                              >
+                                Hapus Permanen
+                              </button>
+                            )}
+                          </div>
                         )}
                       </td>
+
                     </tr>
                   );
                 })}
