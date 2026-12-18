@@ -99,6 +99,10 @@ export default function DeviceGuru({
   const [kelasSiswaBaru, setKelasSiswaBaru] = useState("");
   const [nomorTugasBaru, setNomorTugasBaru] = useState<string>("");
   const [materiTugasBaru, setMateriTugasBaru] = useState("");
+  const [modeLampiranTugas, setModeLampiranTugas] = useState<"none" | "file" | "link">("none");
+  const [fileLampiranTugas, setFileLampiranTugas] = useState<File | null>(null);
+  const [linkLampiranTugas, setLinkLampiranTugas] = useState("");
+  const [sedangUploadTugas, setSedangUploadTugas] = useState(false);
   const [editNomorTugas, setEditNomorTugas] = useState<number | null>(null);
   const [editMateriTugas, setEditMateriTugas] = useState("");
   const [editId, setEditId] = useState<number | null>(null);
@@ -724,39 +728,88 @@ export default function DeviceGuru({
       return;
     }
 
-    const { data, error } = await supabase
-      .from("penugasan")
-      .insert([
-        {
-          nomor_tugas: nomorAngka,
-          materi: materiTugasBaru.trim(),
-          id_plotting: plottingAktifSaatIni.id,
-        },
-      ])
-      .select()
-      .single();
+    setSedangUploadTugas(true);
+    let uploadedFileUrl: string | null = null;
+    let namaFileAsli: string | null = null;
+    let linkFinal: string | null = null;
 
-    if (error) {
-      alert("Gagal menyimpan penugasan: " + error.message);
-      return;
+    try {
+      if (modeLampiranTugas === "file" && fileLampiranTugas) {
+        if (fileLampiranTugas.size > 2 * 1024 * 1024) {
+          alert("Ukuran file lampiran maksimal 2 MB.");
+          setSedangUploadTugas(false);
+          return;
+        }
+
+        const ekstensi = fileLampiranTugas.name.split(".").pop() || "bin";
+        const namaUnik = `soal-guru/plot_${plottingAktifSaatIni.id}_t${nomorAngka}_${Date.now()}.${ekstensi}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from("tugas_siswa")
+          .upload(namaUnik, fileLampiranTugas, { upsert: true });
+
+        if (uploadError) {
+          alert("Gagal mengunggah file lampiran: " + uploadError.message);
+          setSedangUploadTugas(false);
+          return;
+        }
+
+        const { data: urlData } = supabase.storage
+          .from("tugas_siswa")
+          .getPublicUrl(namaUnik);
+
+        uploadedFileUrl = urlData.publicUrl;
+        namaFileAsli = fileLampiranTugas.name;
+      } else if (modeLampiranTugas === "link" && linkLampiranTugas.trim()) {
+        linkFinal = linkLampiranTugas.trim();
+      }
+
+      const { data, error } = await supabase
+        .from("penugasan")
+        .insert([
+          {
+            nomor_tugas: nomorAngka,
+            materi: materiTugasBaru.trim(),
+            id_plotting: plottingAktifSaatIni.id,
+            file_url: uploadedFileUrl,
+            nama_file: namaFileAsli,
+            link_url: linkFinal,
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        alert("Gagal menyimpan penugasan: " + error.message);
+        setSedangUploadTugas(false);
+        return;
+      }
+
+      setDaftarTugas(
+        [
+          ...daftarTugas,
+          {
+            id: data?.id,
+            nomorTugas: nomorAngka,
+            materi: materiTugasBaru.trim(),
+            idPlotting: plottingAktifSaatIni.id,
+            fileUrl: uploadedFileUrl || undefined,
+            namaFile: namaFileAsli || undefined,
+            linkUrl: linkFinal || undefined,
+          },
+        ].sort((a, b) => a.nomorTugas - b.nomorTugas)
+      );
+      setNomorTugasBaru("");
+      setMateriTugasBaru("");
+      setModeLampiranTugas("none");
+      setFileLampiranTugas(null);
+      setLinkLampiranTugas("");
+      alert(
+        `Penugasan untuk ${plottingAktifSaatIni.nama_mapel} (${plottingAktifSaatIni.nama_kelas}) berhasil disimpan!`
+      );
+    } finally {
+      setSedangUploadTugas(false);
     }
-
-    setDaftarTugas(
-      [
-        ...daftarTugas,
-        {
-          id: data?.id,
-          nomorTugas: nomorAngka,
-          materi: materiTugasBaru.trim(),
-          idPlotting: plottingAktifSaatIni.id,
-        },
-      ].sort((a, b) => a.nomorTugas - b.nomorTugas)
-    );
-    setNomorTugasBaru("");
-    setMateriTugasBaru("");
-    alert(
-      `Penugasan untuk ${plottingAktifSaatIni.nama_mapel} (${plottingAktifSaatIni.nama_kelas}) berhasil disimpan!`
-    );
   };
 
   const handleSimpanEditTugas = async (tugasTarget: Penugasan) => {
@@ -2197,7 +2250,6 @@ export default function DeviceGuru({
                   className="w-full border rounded-lg p-2 text-sm"
                   required
                 />
-
               </div>
               <div>
                 <label className="block text-xs text-slate-600 mb-1">
@@ -2212,13 +2264,92 @@ export default function DeviceGuru({
                   required
                 />
               </div>
+
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">
+                  Lampiran Soal / Materi (Opsional)
+                </label>
+                <div className="flex gap-1.5 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModeLampiranTugas("none");
+                      setFileLampiranTugas(null);
+                      setLinkLampiranTugas("");
+                    }}
+                    className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "none"
+                        ? "bg-slate-700 text-white border-slate-700"
+                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                  >
+                    Tanpa Lampiran
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModeLampiranTugas("file")}
+                    className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "file"
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                  >
+                    📎 Upload File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModeLampiranTugas("link")}
+                    className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "link"
+                        ? "bg-blue-600 text-white border-blue-600"
+                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                  >
+                    🔗 Link
+                  </button>
+                </div>
+
+                {modeLampiranTugas === "file" && (
+                  <div className="p-2.5 bg-slate-50 border rounded-lg space-y-1">
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.zip"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] || null;
+                        if (file && file.size > 2 * 1024 * 1024) {
+                          alert("Ukuran file maksimal 2 MB!");
+                          e.target.value = "";
+                          setFileLampiranTugas(null);
+                          return;
+                        }
+                        setFileLampiranTugas(file);
+                      }}
+                      className="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      PDF, Word, Excel, PPT, Foto, ZIP (Maks. 2 MB)
+                    </p>
+                  </div>
+                )}
+
+                {modeLampiranTugas === "link" && (
+                  <input
+                    type="url"
+                    placeholder="https://google.com..."
+                    value={linkLampiranTugas}
+                    onChange={(e) => setLinkLampiranTugas(e.target.value)}
+                    className="w-full border rounded-lg p-2 text-xs"
+                  />
+                )}
+              </div>
+
               <button
                 type="submit"
-                className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
+                disabled={sedangUploadTugas}
+                className="bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-400 text-white px-4 py-2 rounded-lg text-sm font-medium w-full"
               >
-                Simpan Penugasan
+                {sedangUploadTugas ? "Mengunggah & Menyimpan..." : "Simpan Penugasan"}
               </button>
             </form>
+
+
           </div>
 
           <div className="md:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
@@ -2275,11 +2406,35 @@ export default function DeviceGuru({
                                   className="w-full border rounded px-2 py-1 text-sm bg-white"
                                 />
                               ) : (
-                                <div>
+                                                                <div className="space-y-1">
                                   <div className="font-medium text-slate-800">{t.materi}</div>
                                   {infoPlot && (
                                     <div className="text-[11px] text-blue-600 font-medium">
                                       {infoPlot.nama_mapel} • {infoPlot.nama_kelas}
+                                    </div>
+                                  )}
+                                  {(t.fileUrl || t.linkUrl) && (
+                                    <div className="flex flex-wrap gap-2 pt-0.5">
+                                      {t.fileUrl && (
+                                        <a
+                                          href={t.fileUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[11px] bg-blue-50 text-blue-700 border border-blue-200 px-2 py-0.5 rounded hover:bg-blue-100"
+                                        >
+                                          📎 {t.namaFile || "Lihat Lampiran"}
+                                        </a>
+                                      )}
+                                      {t.linkUrl && (
+                                        <a
+                                          href={t.linkUrl}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100"
+                                        >
+                                          🔗 Buka Tautan Materi
+                                        </a>
+                                      )}
                                     </div>
                                   )}
                                 </div>
