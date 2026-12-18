@@ -399,7 +399,7 @@ export default function DeviceSiswa({
 
     try {
       if (modeKumpulTugas === "file" && fileTugasDipilih) {
-        if (fileTugasDipilih.size > 2 * 1024 * 1024) {
+        if (fileTugasDipilih.size > 1.5 * 1024 * 1024) {
           alert("Ukuran file maksimal 2 MB.");
           setSedangMengunggah(false);
           return;
@@ -763,7 +763,7 @@ export default function DeviceSiswa({
                       className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
                     />
                     <p className="text-[11px] text-slate-500 mt-1">
-                      Format: Foto, PDF, Word, Excel, PPT, atau ZIP (Maks. 10 MB).
+                      Format: Foto, PDF, Word, Excel, PPT, atau ZIP (Maks. 1,5 MB).
                     </p>
                   </div>
                 ) : (
