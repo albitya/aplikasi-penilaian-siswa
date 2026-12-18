@@ -236,25 +236,25 @@ export default function HalamanGuru() {
       return;
     }
 
-    const { data, error } = await supabase
-      .from("data_guru")
-      .select("*")
-      .eq("sekolah_id", sekolahData.id)
-      .ilike("kode_guru", kodeBersih)
-      .eq("pin", pinBersih)
-      .maybeSingle();
+        const response = await fetch("/api/login-guru", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sekolah_id: sekolahData.id,
+        kode_guru: kodeBersih,
+        pin: pinBersih,
+      }),
+    });
 
+    const hasil = await response.json();
     setSedangCekLogin(false);
 
-    if (error) {
-      setErrorPin(`Terjadi kesalahan sistem: ${error.message}`);
+    if (!response.ok || hasil.error) {
+      setErrorPin(hasil.error || "Kode Guru atau PIN salah untuk sekolah ini!");
       return;
     }
 
-    if (!data) {
-      setErrorPin("Kode Guru atau PIN salah untuk sekolah ini!");
-      return;
-    }
+    const data = hasil.data;
 
     const guruLengkap = {
       ...data,
