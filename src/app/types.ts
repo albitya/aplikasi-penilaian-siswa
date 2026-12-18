@@ -112,7 +112,7 @@ export interface DataGuru {
   sekolah_id?: string;
   kode_guru: string;
   nama_guru: string;
-  pin: string;
+  pin?: string;
   is_admin: boolean;
   is_super_admin?: boolean;
   data_sekolah?: {
@@ -137,7 +137,7 @@ export interface DataGuru {
   sekolah_id?: string;
   kode_guru: string;
   nama_guru: string;
-  pin: string;
+  pin?: string;
   is_admin: boolean;
   is_super_admin?: boolean;
   data_sekolah?: {

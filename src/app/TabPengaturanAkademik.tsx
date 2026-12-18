@@ -139,10 +139,10 @@ export default function TabPengaturanAkademik({
       }
     }
 
-    if (guruAktif.is_admin) {
+        if (guruAktif.is_admin) {
       let queryGuru = supabase
         .from('data_guru')
-        .select('*')
+        .select('id, sekolah_id, kode_guru, nama_guru, is_admin, is_super_admin, created_at')
         .order('created_at', { ascending: true });
 
       if (guruAktif.sekolah_id) {
@@ -170,7 +170,7 @@ export default function TabPengaturanAkademik({
           .order('created_at', { ascending: true }),
         supabase
           .from('data_guru')
-          .select('*')
+          .select('id, sekolah_id, kode_guru, nama_guru, is_admin, is_super_admin, created_at')
           .order('created_at', { ascending: true }),
         supabase.from('siswa').select('*').range(0, 9999),
         supabase.from('master_siswa').select('*').range(0, 9999),
@@ -179,6 +179,7 @@ export default function TabPengaturanAkademik({
         supabase.from('log_asistensi').select('*').range(0, 9999),
         supabase.from('kehadiran').select('*').range(0, 9999),
       ]);
+
 
       if (resSekolah.data) setListSekolah(resSekolah.data);
       if (resAllGuru.data) setGuruPerSekolah(resAllGuru.data);
@@ -401,19 +402,33 @@ export default function TabPengaturanAkademik({
     setLoading(false);
   };
 
+  const panggilAdminAksi = async (aksi: string, payload: Record<string, any>) => {
+    const res = await fetch('/api/admin-aksi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        aktor_id: guruAktif.id,
+        aksi,
+        payload,
+      }),
+    });
+    const hasil = await res.json();
+    if (!res.ok || hasil.error) {
+      return { error: { message: hasil.error || 'Gagal memproses permintaan di server.' } };
+    }
+    return { error: null };
+  };
+
   const handleTambahAkunGuru = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!kodeGuruBaru.trim() || !namaGuruBaru.trim() || !pinGuruBaru.trim()) return;
     setLoading(true);
-    const { error } = await supabase.from('data_guru').insert([
-      {
-        sekolah_id: guruAktif.sekolah_id || null,
-        kode_guru: kodeGuruBaru.trim().toLowerCase(),
-        nama_guru: namaGuruBaru.trim(),
-        pin: pinGuruBaru.trim(),
-        is_admin: isAdminBaru,
-      },
-    ]);
+    const { error } = await panggilAdminAksi('tambah_guru', {
+      kode_guru: kodeGuruBaru.trim().toLowerCase(),
+      nama_guru: namaGuruBaru.trim(),
+      pin: pinGuruBaru.trim(),
+      is_admin: isAdminBaru,
+    });
     if (error) {
       alert('Gagal menambah akun guru: ' + error.message);
     } else {
@@ -440,10 +455,10 @@ export default function TabPengaturanAkademik({
     if (!confirm(pesan)) return;
 
     setLoading(true);
-    const { error } = await supabase
-      .from('data_guru')
-      .update({ is_admin: statusTujuan })
-      .eq('id', g.id);
+    const { error } = await panggilAdminAksi('toggle_admin_guru', {
+      target_id: g.id,
+      is_admin: statusTujuan,
+    });
 
     if (error) {
       alert('Gagal mengubah peran guru: ' + error.message);
@@ -456,7 +471,8 @@ export default function TabPengaturanAkademik({
   const handleHapusAkunGuru = async (g: DataGuru) => {
     if (g.id === guruAktif.id) return;
     if (!confirm(`Hapus akun guru "${g.nama_guru}" (${g.kode_guru})?`)) return;
-    await supabase.from('data_guru').delete().eq('id', g.id);
+    const { error } = await panggilAdminAksi('hapus_guru', { target_id: g.id });
+    if (error) alert('Gagal menghapus akun guru: ' + error.message);
     await fetchData(tpLokal?.id);
   };
 
@@ -471,31 +487,16 @@ export default function TabPengaturanAkademik({
     if (!kodeSek || !namaSek || !kodeAdm || !namaAdm || !pinAdm) return;
 
     setLoading(true);
-    const { data: sekData, error: errSek } = await supabase
-      .from('data_sekolah')
-      .insert([{ kode_sekolah: kodeSek, nama_sekolah: namaSek, is_active: true }])
-      .select()
-      .single();
+    const { error } = await panggilAdminAksi('tambah_sekolah', {
+      kode_sekolah: kodeSek,
+      nama_sekolah: namaSek,
+      kode_admin: kodeAdm,
+      nama_admin: namaAdm,
+      pin_admin: pinAdm,
+    });
 
-    if (errSek || !sekData) {
-      alert('Gagal membuat sekolah (kode sekolah sudah dipakai): ' + errSek?.message);
-      setLoading(false);
-      return;
-    }
-
-    const { error: errAdm } = await supabase.from('data_guru').insert([
-      {
-        sekolah_id: sekData.id,
-        kode_guru: kodeAdm,
-        nama_guru: namaAdm,
-        pin: pinAdm,
-        is_admin: true,
-        is_super_admin: false,
-      },
-    ]);
-
-    if (errAdm) {
-      alert('Sekolah terbuat, namun gagal membuat Admin pertama: ' + errAdm.message);
+    if (error) {
+      alert('Gagal membuat sekolah: ' + error.message);
     } else {
       setKodeSekolahBaru('');
       setNamaSekolahBaru('');
@@ -515,10 +516,11 @@ export default function TabPengaturanAkademik({
       alert('Anda tidak dapat menonaktifkan sekolah utama Anda sendiri.');
       return;
     }
-    await supabase
-      .from('data_sekolah')
-      .update({ is_active: !s.is_active })
-      .eq('id', s.id);
+    const { error } = await panggilAdminAksi('toggle_status_sekolah', {
+      sekolah_id: s.id,
+      is_active: !s.is_active,
+    });
+    if (error) alert('Gagal mengubah status sekolah: ' + error.message);
     await fetchData(tpLokal?.id);
   };
 
@@ -545,23 +547,12 @@ export default function TabPengaturanAkademik({
     }
 
     setLoading(true);
-
-    // 1. Bersihkan data terkait sekolah ini agar tidak kena error Foreign Key
-    await supabase.from('data_guru').delete().eq('sekolah_id', s.id);
-    await supabase.from('siswa').delete().eq('sekolah_id', s.id);
-    await supabase.from('master_siswa').delete().eq('sekolah_id', s.id);
-
-    // 2. Hapus sekolah dari tabel data_sekolah
-    const { error } = await supabase
-      .from('data_sekolah')
-      .delete()
-      .eq('id', s.id);
+    const { error } = await panggilAdminAksi('hapus_sekolah', {
+      sekolah_id: s.id,
+    });
 
     if (error) {
-      alert(
-        'Gagal menghapus sekolah (masih ada data akademik terkait): ' +
-        error.message
-      );
+      alert('Gagal menghapus sekolah: ' + error.message);
     } else {
       await fetchData(tpLokal?.id);
       alert(`Sekolah "${s.nama_sekolah}" berhasil dihapus permanen.`);
@@ -574,7 +565,6 @@ export default function TabPengaturanAkademik({
     targetGuru: DataGuru,
     mode: 'admin' | 'super_admin' = 'admin'
   ) => {
-
     if (mode === 'admin') {
       if (!guruAktif.is_admin) {
         alert('Akses ditolak: Hanya Admin yang dapat mereset PIN.');
@@ -603,17 +593,10 @@ export default function TabPengaturanAkademik({
     if (!confirm(pesanKonfirmasi)) return;
 
     setLoading(true);
-
-    let query = supabase
-      .from('data_guru')
-      .update({ pin: '123456' })
-      .eq('id', targetGuru.id);
-
-    if (mode === 'admin' && guruAktif.sekolah_id) {
-      query = query.eq('sekolah_id', guruAktif.sekolah_id);
-    }
-
-    const { error } = await query;
+    const { error } = await panggilAdminAksi('reset_pin_guru', {
+      target_id: targetGuru.id,
+      mode,
+    });
 
     if (error) {
       alert('Gagal mereset PIN: ' + error.message);
@@ -644,11 +627,10 @@ export default function TabPengaturanAkademik({
     if (!confirm(pesanKonfirmasi)) return;
 
     setLoading(true);
-
-    const { error } = await supabase
-      .from('data_guru')
-      .update({ is_admin: statusBaru })
-      .eq('id', targetGuru.id);
+    const { error } = await panggilAdminAksi('toggle_admin_guru', {
+      target_id: targetGuru.id,
+      is_admin: statusBaru,
+    });
 
     if (error) {
       alert('Gagal mengubah status Admin: ' + error.message);
@@ -663,6 +645,7 @@ export default function TabPengaturanAkademik({
 
     setLoading(false);
   };
+
 
   const [intervalPredikat, setIntervalPredikat] = useState({
     A: { min: 90, max: 100 },
