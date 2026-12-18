@@ -706,7 +706,7 @@ export default function DeviceSiswa({
                         📎 {tugasObjekTerpilih.namaFile || "Unduh File Materi"}
                       </a>
                     )}
-                                        {parseDaftarLink(tugasObjekTerpilih.linkUrl).map((lnk, idx) => (
+                    {parseDaftarLink(tugasObjekTerpilih.linkUrl).map((lnk, idx) => (
                       <a
                         key={idx}
                         href={lnk.url}

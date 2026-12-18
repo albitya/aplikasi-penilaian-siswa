@@ -2317,8 +2317,8 @@ export default function DeviceGuru({
                       setDaftarLinkTugas([{ label: "", url: "" }]);
                     }}
                     className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "none"
-                        ? "bg-slate-700 text-white border-slate-700"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      ? "bg-slate-700 text-white border-slate-700"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                       }`}
                   >
                     Tanpa Lampiran
@@ -2327,8 +2327,8 @@ export default function DeviceGuru({
                     type="button"
                     onClick={() => setModeLampiranTugas("file")}
                     className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "file"
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                       }`}
                   >
                     📎 Upload File
@@ -2337,8 +2337,8 @@ export default function DeviceGuru({
                     type="button"
                     onClick={() => setModeLampiranTugas("link")}
                     className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "link"
-                        ? "bg-blue-600 text-white border-blue-600"
-                        : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "bg-slate-50 text-slate-600 hover:bg-slate-100"
                       }`}
                   >
                     🔗 Link
