@@ -405,8 +405,18 @@ export default function DeviceSiswa({
           return;
         }
 
-        const ekstensi = fileTugasDipilih.name.split(".").pop() || "bin";
-        const namaUnik = `${siswaAktif.id}_tugas${nomorTerpilihFinal}_${Date.now()}.${ekstensi}`;
+                const ekstensi = fileTugasDipilih.name.split(".").pop() || "bin";
+        const namaBersih = (siswaAktif.nama || `siswa_${siswaAktif.id}`)
+          .trim()
+          .replace(/[^a-zA-Z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "");
+        const kelasBersih = (kelasAktifSiswa || siswaAktif.kelas || "")
+          .trim()
+          .replace(/[^a-zA-Z0-9]+/g, "_")
+          .replace(/^_+|_+$/g, "");
+        const kodeWaktu = String(Date.now()).slice(-5);
+        const namaUnik = `${namaBersih}${kelasBersih ? `_${kelasBersih}` : ""}_Tugas${nomorTerpilihFinal}_${kodeWaktu}.${ekstensi}`;
+
 
         const { error: uploadError } = await supabase.storage
           .from("tugas_siswa")
