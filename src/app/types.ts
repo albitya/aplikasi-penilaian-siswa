@@ -11,6 +11,9 @@ export type Penugasan = {
   nomorTugas: number;
   materi: string;
   idPlotting?: string | null;
+  fileUrl?: string;
+  namaFile?: string;
+  linkUrl?: string;
 };
 
 export type LogAsistensi = {

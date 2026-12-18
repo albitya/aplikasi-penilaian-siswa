@@ -28,7 +28,33 @@ export default function DeviceSiswa({
 }: Props) {
   const [nisnInput, setNisnInput] = useState("");
   const [siswaAktifId, setSiswaAktifId] = useState<number | null>(null);
+  const [sudahCekSesi, setSudahCekSesi] = useState(false);
   const [errorLogin, setErrorLogin] = useState("");
+
+  useEffect(() => {
+    try {
+      const tersimpan = localStorage.getItem("simonas_siswa_aktif_id");
+      if (tersimpan) {
+        const idNum = Number(tersimpan);
+        if (!Number.isNaN(idNum) && idNum > 0) {
+          setSiswaAktifId(idNum);
+        }
+      }
+    } catch { }
+    setSudahCekSesi(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sudahCekSesi) return;
+    try {
+      if (siswaAktifId) {
+        localStorage.setItem("simonas_siswa_aktif_id", String(siswaAktifId));
+      } else {
+        localStorage.removeItem("simonas_siswa_aktif_id");
+      }
+    } catch { }
+  }, [siswaAktifId, sudahCekSesi]);
+
   const [tugasDipilih, setTugasDipilih] = useState<number | "">("");
   const [modeKumpulTugas, setModeKumpulTugas] = useState<"file" | "link">("file");
   const [fileTugasDipilih, setFileTugasDipilih] = useState<File | null>(null);
@@ -41,7 +67,7 @@ export default function DeviceSiswa({
     useState<PlottingMengajar | null>(null);
 
   const siswaAktif = daftarSiswa.find((s) => s.id === siswaAktifId) || null;
-    const [tanggalPertemuan, setTanggalPertemuan] = useState<
+  const [tanggalPertemuan, setTanggalPertemuan] = useState<
     Record<number, string>
   >({});
   const [bobot, setBobot] = useState({
@@ -110,7 +136,7 @@ export default function DeviceSiswa({
             }
           });
         }
-      } catch {}
+      } catch { }
     };
 
     muatPengaturanNilai();
@@ -119,7 +145,7 @@ export default function DeviceSiswa({
     };
   }, [plottingTerpilih?.id]);
 
-    useEffect(() => {
+  useEffect(() => {
     const muatAkademikSiswa = async () => {
       if (!siswaAktifId) return;
       const targetSiswa = daftarSiswa.find((s) => s.id === siswaAktifId);
@@ -149,7 +175,7 @@ export default function DeviceSiswa({
       const kelasFix = rombel?.nama_kelas || targetSiswa.kelas;
       setKelasAktifSiswa(kelasFix);
 
-            const { data: listPlot } = await supabase
+      const { data: listPlot } = await supabase
         .from("plotting_mengajar")
         .select("*, data_guru(nama_guru)")
         .eq("id_tp", tp.id)
@@ -242,7 +268,7 @@ export default function DeviceSiswa({
                 {errorLogin}
               </div>
             )}
-                       <button
+            <button
               type="submit"
               className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold py-3 rounded-xl text-sm sm:text-base shadow-sm transition"
             >
@@ -259,7 +285,7 @@ export default function DeviceSiswa({
     );
   }
 
-      const riwayatSiswaAktif = dataAsistensi.filter(
+  const riwayatSiswaAktif = dataAsistensi.filter(
     (d) =>
       d.siswaId === siswaAktif.id &&
       (plottingTerpilih ? d.idPlotting === plottingTerpilih.id : true)
@@ -274,11 +300,11 @@ export default function DeviceSiswa({
   const jmlIzin = absenSiswa.filter((k) => k.status === "Izin").length;
   const jmlAlpa = absenSiswa.filter((k) => k.status === "Alpa").length;
 
-    const tugasSesuaiMapelSiswa = daftarTugas.filter((t) =>
+  const tugasSesuaiMapelSiswa = daftarTugas.filter((t) =>
     plottingTerpilih ? t.idPlotting === plottingTerpilih.id : false
   );
 
-    const tugasTuntas = riwayatSiswaAktif.filter((d) => d.status === "Tuntas");
+  const tugasTuntas = riwayatSiswaAktif.filter((d) => d.status === "Tuntas");
   const totalTugasMapelIni = tugasSesuaiMapelSiswa.length;
 
   const totalNilaiTugas = tugasTuntas.reduce(
@@ -310,9 +336,9 @@ export default function DeviceSiswa({
   const nilaiKehadiran =
     totalPertemuanAktif > 0
       ? Math.min(
-          100,
-          Math.round((jmlHadir / totalPertemuanAktif) * 100 * 10) / 10
-        )
+        100,
+        Math.round((jmlHadir / totalPertemuanAktif) * 100 * 10) / 10
+      )
       : 0;
 
   const utsStr = nilaiUjian[siswaAktif.id]?.uts ?? "";
@@ -338,12 +364,14 @@ export default function DeviceSiswa({
   );
   const nomorTerpilihFinal =
     tugasDipilih !== "" &&
-    pilihanTugasTersedia.some((t) => t.nomorTugas === tugasDipilih)
+      pilihanTugasTersedia.some((t) => t.nomorTugas === tugasDipilih)
       ? tugasDipilih
       : pilihanTugasTersedia[0]?.nomorTugas || "";
-  const materiOtomatis =
-    pilihanTugasTersedia.find((t) => t.nomorTugas === nomorTerpilihFinal)
-      ?.materi || "";
+    const tugasObjekTerpilih = pilihanTugasTersedia.find(
+    (t) => t.nomorTugas === nomorTerpilihFinal
+  );
+  const materiOtomatis = tugasObjekTerpilih?.materi || "";
+
   const sedangMenungguRespon = riwayatSiswaAktif.some(
     (d) =>
       d.tugasKe === Number(nomorTerpilihFinal) &&
@@ -352,7 +380,7 @@ export default function DeviceSiswa({
 
   const sesiLiveAktif = mapelKelasSiswa.find((m) => m.is_sesi_aktif);
 
-      const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!nomorTerpilihFinal || !siswaAktif || sedangMenungguRespon || sedangMengunggah) return;
 
@@ -362,8 +390,8 @@ export default function DeviceSiswa({
 
     try {
       if (modeKumpulTugas === "file" && fileTugasDipilih) {
-        if (fileTugasDipilih.size > 10 * 1024 * 1024) {
-          alert("Ukuran file maksimal 10 MB.");
+        if (fileTugasDipilih.size > 2 * 1024 * 1024) {
+          alert("Ukuran file maksimal 2 MB.");
           setSedangMengunggah(false);
           return;
         }
@@ -422,7 +450,7 @@ export default function DeviceSiswa({
     }
   };
 
-    return (
+  return (
     <div className="space-y-4 sm:space-y-6">
       {/* HEADER APLIKASI SISWA */}
       <header className="bg-white p-4 sm:px-6 rounded-xl shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -473,7 +501,7 @@ export default function DeviceSiswa({
           </button>
         </div>
 
-                {/* IDENTITAS MATA PELAJARAN (OTOMATIS SESUAI KELAS / SESI LIVE) */}
+        {/* IDENTITAS MATA PELAJARAN (OTOMATIS SESUAI KELAS / SESI LIVE) */}
         {mapelKelasSiswa.length > 0 && (
           <div className="pt-2 border-t border-blue-200/70">
             {sesiLiveAktif ? (
@@ -502,20 +530,18 @@ export default function DeviceSiswa({
                       key={m.id}
                       type="button"
                       onClick={() => setPlottingTerpilih(m)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition text-left ${
-                        plottingTerpilih?.id === m.id
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition text-left ${plottingTerpilih?.id === m.id
                           ? "bg-blue-600 text-white border-blue-600 shadow-sm"
                           : "bg-white text-blue-800 border-blue-200 hover:bg-blue-100"
-                      }`}
+                        }`}
                     >
                       <div>{m.nama_mapel}</div>
                       {m.data_guru?.nama_guru && (
                         <div
-                          className={`text-[10px] font-normal ${
-                            plottingTerpilih?.id === m.id
+                          className={`text-[10px] font-normal ${plottingTerpilih?.id === m.id
                               ? "text-blue-100"
                               : "text-slate-500"
-                          }`}
+                            }`}
                         >
                           Guru: {m.data_guru.nama_guru}
                         </div>
@@ -555,30 +581,27 @@ export default function DeviceSiswa({
           </div>
         </div>
 
-                        <div
-          className={`bg-white p-4 rounded-xl shadow-sm border-l-4 flex flex-col justify-center ${
-            isTercapai ? "border-emerald-500" : "border-rose-500"
-          }`}
+        <div
+          className={`bg-white p-4 rounded-xl shadow-sm border-l-4 flex flex-col justify-center ${isTercapai ? "border-emerald-500" : "border-rose-500"
+            }`}
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-slate-500 font-semibold uppercase">
               Nilai Akhir (Sementara)
             </p>
             <span
-              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                isTercapai
+              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isTercapai
                   ? "bg-emerald-100 text-emerald-800"
                   : "bg-rose-100 text-rose-800"
-              }`}
+                }`}
             >
               {statusKktp}
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-1.5">
             <span
-              className={`text-2xl font-bold ${
-                isTercapai ? "text-emerald-700" : "text-rose-700"
-              }`}
+              className={`text-2xl font-bold ${isTercapai ? "text-emerald-700" : "text-rose-700"
+                }`}
             >
               {nilaiAkhirAngka}
             </span>
@@ -634,83 +657,111 @@ export default function DeviceSiswa({
                   ))}
                 </select>
               </div>
-              <div className="sm:col-span-3">
-                <label className="block text-xs font-medium text-slate-600 mb-1">
-                  Judul Materi (Otomatis dari Guru)
-                </label>
-                <input
-                  type="text"
-                  value={materiOtomatis}
-                  readOnly
-                  disabled
-                  className="w-full border rounded-lg p-2.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed font-medium"
-                />
+                            <div className="sm:col-span-3 space-y-2">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Judul Materi (Otomatis dari Guru)
+                  </label>
+                  <input
+                    type="text"
+                    value={materiOtomatis}
+                    readOnly
+                    disabled
+                    className="w-full border rounded-lg p-2.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed font-medium"
+                  />
+                </div>
+
+                {(tugasObjekTerpilih?.fileUrl || tugasObjekTerpilih?.linkUrl) && (
+                  <div className="flex flex-wrap items-center gap-2 p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg">
+                    <span className="text-xs font-medium text-blue-800">
+                      Lampiran Tugas dari Guru:
+                    </span>
+                    {tugasObjekTerpilih.fileUrl && (
+                      <a
+                        href={tugasObjekTerpilih.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold bg-blue-600 text-white px-3 py-1 rounded-md hover:bg-blue-700 transition"
+                      >
+                        📎 {tugasObjekTerpilih.namaFile || "Unduh File Materi"}
+                      </a>
+                    )}
+                    {tugasObjekTerpilih.linkUrl && (
+                      <a
+                        href={tugasObjekTerpilih.linkUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-600 text-white px-3 py-1 rounded-md hover:bg-emerald-700 transition"
+                      >
+                        🔗 Buka Tautan Materi
+                      </a>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
             {/* LAMPIRAN TUGAS SISWA (FILE ATAU LINK GDRIVE/YOUTUBE) */}
-{/* LAMPIRAN TUGAS SISWA (FILE ATAU LINK GDRIVE/YOUTUBE) */}
-{!sedangMenungguRespon && (
-  <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <label className="text-xs font-semibold text-slate-700">
-        Lampiran Hasil Tugas (Opsional)
-      </label>
-      <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs">
-        <button
-          type="button"
-          onClick={() => setModeKumpulTugas("file")}
-          className={`px-3 py-1.5 rounded-md font-medium transition ${
-            modeKumpulTugas === "file"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          📎 Upload File
-        </button>
-        <button
-          type="button"
-          onClick={() => setModeKumpulTugas("link")}
-          className={`px-3 py-1.5 rounded-md font-medium transition ${
-            modeKumpulTugas === "link"
-              ? "bg-blue-600 text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
-          }`}
-        >
-          🔗 Link Drive / YouTube
-        </button>
-      </div>
-    </div>
+            {/* LAMPIRAN TUGAS SISWA (FILE ATAU LINK GDRIVE/YOUTUBE) */}
+            {!sedangMenungguRespon && (
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Lampiran Hasil Tugas (Opsional)
+                  </label>
+                  <div className="inline-flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setModeKumpulTugas("file")}
+                      className={`px-3 py-1.5 rounded-md font-medium transition ${modeKumpulTugas === "file"
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                    >
+                      📎 Upload File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModeKumpulTugas("link")}
+                      className={`px-3 py-1.5 rounded-md font-medium transition ${modeKumpulTugas === "link"
+                          ? "bg-blue-600 text-white shadow-sm"
+                          : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                    >
+                      🔗 Link Drive / YouTube
+                    </button>
+                  </div>
+                </div>
 
-    {modeKumpulTugas === "file" ? (
-      <div key="wrapper-file">
-        <input
-          key="input-file-tugas"
-          type="file"
-          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
-          onChange={(e) => setFileTugasDipilih(e.target.files?.[0] || null)}
-          className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-        />
-        <p className="text-[11px] text-slate-500 mt-1">
-          Format: Foto, PDF, Word, Excel, PPT, atau ZIP (Maks. 10 MB).
-        </p>
-      </div>
-    ) : (
-      <div key="wrapper-link">
-        <input
-          key="input-link-tugas"
-          type="url"
-          placeholder="https://google.com... atau https://youtu.be..."
-          value={linkTugasInput ?? ""}
-          onChange={(e) => setLinkTugasInput(e.target.value)}
-          className="w-full border border-slate-300 rounded-lg p-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        <p className="text-[11px] text-slate-500 mt-1">
-          Pastikan akses link Google Drive sudah diatur ke &ldquo;Siapa saja yang memiliki link&rdquo;.
-        </p>
-      </div>
-    )}
-  </div>
-)}
+                {modeKumpulTugas === "file" ? (
+                  <div key="wrapper-file">
+                    <input
+                      key="input-file-tugas"
+                      type="file"
+                      accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
+                      onChange={(e) => setFileTugasDipilih(e.target.files?.[0] || null)}
+                      className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Format: Foto, PDF, Word, Excel, PPT, atau ZIP (Maks. 10 MB).
+                    </p>
+                  </div>
+                ) : (
+                  <div key="wrapper-link">
+                    <input
+                      key="input-link-tugas"
+                      type="url"
+                      placeholder="https://google.com... atau https://youtu.be..."
+                      value={linkTugasInput ?? ""}
+                      onChange={(e) => setLinkTugasInput(e.target.value)}
+                      className="w-full border border-slate-300 rounded-lg p-2.5 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Pastikan akses link Google Drive sudah diatur ke &ldquo;Siapa saja yang memiliki link&rdquo;.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
 
             {sedangMenungguRespon ? (
@@ -822,18 +873,17 @@ export default function DeviceSiswa({
                     <td className="p-3">{item.responGuru}</td>
                     <td className="p-3">
                       <span
-                        className={`px-2 py-1 rounded text-xs font-medium ${
-                          item.status === "Tuntas"
+                        className={`px-2 py-1 rounded text-xs font-medium ${item.status === "Tuntas"
                             ? "bg-emerald-100 text-emerald-800"
                             : item.status === "Belum Tuntas"
-                            ? "bg-rose-100 text-rose-800"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
                       >
                         {item.status}
                       </span>
                     </td>
-                                        <td className="p-3 font-semibold">
+                    <td className="p-3 font-semibold">
                       {item.nilaiAngka !== "-" ? item.nilaiAngka : "-"}
                     </td>
                     <td className="p-3 text-slate-600">{item.catatanGuru}</td>
