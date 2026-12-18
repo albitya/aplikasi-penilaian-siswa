@@ -101,7 +101,7 @@ export default function HalamanGuru() {
       }));
       if (resTugas.data) setDaftarTugas(tugasBaru);
 
-      const asistensiBaru = (resAsistensi.data || []).map((a) => ({
+            const asistensiBaru = (resAsistensi.data || []).map((a) => ({
         id: a.id,
         siswaId: a.siswa_id,
         namaSiswa: a.nama_siswa,
@@ -118,6 +118,9 @@ export default function HalamanGuru() {
         idPlotting: a.id_plotting || null,
         pemeriksaNama: a.pemeriksa_nama || "-",
         waktuRespon: a.waktu_respon || "-",
+        fileUrl: a.file_url || undefined,
+        namaFile: a.nama_file || undefined,
+        linkUrl: a.link_url || undefined,
       }));
       if (resAsistensi.data) setDataAsistensi(asistensiBaru);
 
