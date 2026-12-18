@@ -367,7 +367,16 @@ export default function DeviceSiswa({
       pilihanTugasTersedia.some((t) => t.nomorTugas === tugasDipilih)
       ? tugasDipilih
       : pilihanTugasTersedia[0]?.nomorTugas || "";
-    const tugasObjekTerpilih = pilihanTugasTersedia.find(
+  const parseDaftarLink = (raw?: string): { label: string; url: string }[] => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.filter((item) => item?.url);
+    } catch { }
+    return [{ label: "Buka Tautan Materi", url: raw }];
+  };
+
+  const tugasObjekTerpilih = pilihanTugasTersedia.find(
     (t) => t.nomorTugas === nomorTerpilihFinal
   );
   const materiOtomatis = tugasObjekTerpilih?.materi || "";
@@ -531,16 +540,16 @@ export default function DeviceSiswa({
                       type="button"
                       onClick={() => setPlottingTerpilih(m)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition text-left ${plottingTerpilih?.id === m.id
-                          ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                          : "bg-white text-blue-800 border-blue-200 hover:bg-blue-100"
+                        ? "bg-blue-600 text-white border-blue-600 shadow-sm"
+                        : "bg-white text-blue-800 border-blue-200 hover:bg-blue-100"
                         }`}
                     >
                       <div>{m.nama_mapel}</div>
                       {m.data_guru?.nama_guru && (
                         <div
                           className={`text-[10px] font-normal ${plottingTerpilih?.id === m.id
-                              ? "text-blue-100"
-                              : "text-slate-500"
+                            ? "text-blue-100"
+                            : "text-slate-500"
                             }`}
                         >
                           Guru: {m.data_guru.nama_guru}
@@ -591,8 +600,8 @@ export default function DeviceSiswa({
             </p>
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isTercapai
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-rose-100 text-rose-800"
+                ? "bg-emerald-100 text-emerald-800"
+                : "bg-rose-100 text-rose-800"
                 }`}
             >
               {statusKktp}
@@ -657,7 +666,7 @@ export default function DeviceSiswa({
                   ))}
                 </select>
               </div>
-                            <div className="sm:col-span-3 space-y-2">
+              <div className="sm:col-span-3 space-y-2">
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
                     Judul Materi (Otomatis dari Guru)
@@ -670,6 +679,17 @@ export default function DeviceSiswa({
                     className="w-full border rounded-lg p-2.5 text-sm bg-slate-100 text-slate-700 cursor-not-allowed font-medium"
                   />
                 </div>
+
+                {tugasObjekTerpilih?.uraian && (
+                  <div className="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
+                    <span className="block text-[11px] font-semibold text-amber-800 mb-0.5">
+                      Uraian / Instruksi Tugas:
+                    </span>
+                    <p className="text-xs text-slate-700 whitespace-pre-line">
+                      {tugasObjekTerpilih.uraian}
+                    </p>
+                  </div>
+                )}
 
                 {(tugasObjekTerpilih?.fileUrl || tugasObjekTerpilih?.linkUrl) && (
                   <div className="flex flex-wrap items-center gap-2 p-2.5 bg-blue-50/70 border border-blue-200 rounded-lg">
@@ -713,8 +733,8 @@ export default function DeviceSiswa({
                       type="button"
                       onClick={() => setModeKumpulTugas("file")}
                       className={`px-3 py-1.5 rounded-md font-medium transition ${modeKumpulTugas === "file"
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-100"
                         }`}
                     >
                       📎 Upload File
@@ -723,8 +743,8 @@ export default function DeviceSiswa({
                       type="button"
                       onClick={() => setModeKumpulTugas("link")}
                       className={`px-3 py-1.5 rounded-md font-medium transition ${modeKumpulTugas === "link"
-                          ? "bg-blue-600 text-white shadow-sm"
-                          : "text-slate-600 hover:bg-slate-100"
+                        ? "bg-blue-600 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-100"
                         }`}
                     >
                       🔗 Link Drive / YouTube
@@ -874,10 +894,10 @@ export default function DeviceSiswa({
                     <td className="p-3">
                       <span
                         className={`px-2 py-1 rounded text-xs font-medium ${item.status === "Tuntas"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : item.status === "Belum Tuntas"
-                              ? "bg-rose-100 text-rose-800"
-                              : "bg-slate-100 text-slate-600"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : item.status === "Belum Tuntas"
+                            ? "bg-rose-100 text-rose-800"
+                            : "bg-slate-100 text-slate-600"
                           }`}
                       >
                         {item.status}
