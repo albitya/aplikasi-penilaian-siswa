@@ -706,16 +706,17 @@ export default function DeviceSiswa({
                         📎 {tugasObjekTerpilih.namaFile || "Unduh File Materi"}
                       </a>
                     )}
-                    {tugasObjekTerpilih.linkUrl && (
+                                        {parseDaftarLink(tugasObjekTerpilih.linkUrl).map((lnk, idx) => (
                       <a
-                        href={tugasObjekTerpilih.linkUrl}
+                        key={idx}
+                        href={lnk.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-semibold bg-emerald-600 text-white px-3 py-1 rounded-md hover:bg-emerald-700 transition"
                       >
-                        🔗 Buka Tautan Materi
+                        🔗 {lnk.label}
                       </a>
-                    )}
+                    ))}
                   </div>
                 )}
               </div>
