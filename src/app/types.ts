@@ -10,6 +10,7 @@ export type Penugasan = {
   id?: string;
   nomorTugas: number;
   materi: string;
+  uraian?: string;
   idPlotting?: string | null;
   fileUrl?: string;
   namaFile?: string;
@@ -75,7 +76,7 @@ export interface TahunPelajaran {
   nama_tp: string;
   is_active: boolean;
   created_at?: string;
-    interval_predikat?: {
+  interval_predikat?: {
     A: { min: number; max: number };
     B: { min: number; max: number };
     C: { min: number; max: number };
@@ -144,8 +145,8 @@ export interface DataGuru {
   is_admin: boolean;
   is_super_admin?: boolean;
   data_sekolah?: {
-  kode_sekolah: string;
-  nama_sekolah: string;
+    kode_sekolah: string;
+    nama_sekolah: string;
   } | null;
   fileTugasUrl?: string | null;
   linkTugasEksternal?: string | null;

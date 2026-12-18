@@ -101,8 +101,21 @@ export default function DeviceGuru({
   const [materiTugasBaru, setMateriTugasBaru] = useState("");
   const [modeLampiranTugas, setModeLampiranTugas] = useState<"none" | "file" | "link">("none");
   const [fileLampiranTugas, setFileLampiranTugas] = useState<File | null>(null);
-  const [linkLampiranTugas, setLinkLampiranTugas] = useState("");
+  const [uraianTugasBaru, setUraianTugasBaru] = useState("");
+  const [daftarLinkTugas, setDaftarLinkTugas] = useState<{ label: string; url: string }[]>([
+    { label: "", url: "" },
+  ]);
   const [sedangUploadTugas, setSedangUploadTugas] = useState(false);
+
+  const parseDaftarLink = (raw?: string): { label: string; url: string }[] => {
+    if (!raw) return [];
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.filter((item) => item?.url);
+    } catch { }
+    return [{ label: "Buka Tautan Materi", url: raw }];
+  };
+
   const [editNomorTugas, setEditNomorTugas] = useState<number | null>(null);
   const [editMateriTugas, setEditMateriTugas] = useState("");
   const [editId, setEditId] = useState<number | null>(null);
@@ -760,9 +773,20 @@ export default function DeviceGuru({
 
         uploadedFileUrl = urlData.publicUrl;
         namaFileAsli = fileLampiranTugas.name;
-      } else if (modeLampiranTugas === "link" && linkLampiranTugas.trim()) {
-        linkFinal = linkLampiranTugas.trim();
+      } else if (modeLampiranTugas === "link") {
+        const linkValid = daftarLinkTugas
+          .map((item, idx) => ({
+            label: item.label.trim() || `Tautan ${idx + 1}`,
+            url: item.url.trim(),
+          }))
+          .filter((item) => item.url !== "");
+
+        if (linkValid.length > 0) {
+          linkFinal = JSON.stringify(linkValid);
+        }
       }
+
+      const uraianBersih = uraianTugasBaru.trim() || null;
 
       const { data, error } = await supabase
         .from("penugasan")
@@ -770,6 +794,7 @@ export default function DeviceGuru({
           {
             nomor_tugas: nomorAngka,
             materi: materiTugasBaru.trim(),
+            uraian: uraianBersih,
             id_plotting: plottingAktifSaatIni.id,
             file_url: uploadedFileUrl,
             nama_file: namaFileAsli,
@@ -792,6 +817,7 @@ export default function DeviceGuru({
             id: data?.id,
             nomorTugas: nomorAngka,
             materi: materiTugasBaru.trim(),
+            uraian: uraianBersih || undefined,
             idPlotting: plottingAktifSaatIni.id,
             fileUrl: uploadedFileUrl || undefined,
             namaFile: namaFileAsli || undefined,
@@ -801,9 +827,10 @@ export default function DeviceGuru({
       );
       setNomorTugasBaru("");
       setMateriTugasBaru("");
+      setUraianTugasBaru("");
       setModeLampiranTugas("none");
       setFileLampiranTugas(null);
-      setLinkLampiranTugas("");
+      setDaftarLinkTugas([{ label: "", url: "" }]);
       alert(
         `Penugasan untuk ${plottingAktifSaatIni.nama_mapel} (${plottingAktifSaatIni.nama_kelas}) berhasil disimpan!`
       );
@@ -2264,6 +2291,18 @@ export default function DeviceGuru({
                   required
                 />
               </div>
+              <div>
+                <label className="block text-xs text-slate-600 mb-1">
+                  Uraian Materi Penugasan
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder="Bila ada..."
+                  value={uraianTugasBaru}
+                  onChange={(e) => setUraianTugasBaru(e.target.value)}
+                  className="w-full border rounded-lg p-2 text-sm"
+                />
+              </div>
 
               <div>
                 <label className="block text-xs text-slate-600 mb-1">
@@ -2275,7 +2314,7 @@ export default function DeviceGuru({
                     onClick={() => {
                       setModeLampiranTugas("none");
                       setFileLampiranTugas(null);
-                      setLinkLampiranTugas("");
+                      setDaftarLinkTugas([{ label: "", url: "" }]);
                     }}
                     className={`px-2.5 py-1 rounded text-xs font-medium border ${modeLampiranTugas === "none"
                         ? "bg-slate-700 text-white border-slate-700"
@@ -2330,13 +2369,59 @@ export default function DeviceGuru({
                 )}
 
                 {modeLampiranTugas === "link" && (
-                  <input
-                    type="url"
-                    placeholder="https://google.com..."
-                    value={linkLampiranTugas}
-                    onChange={(e) => setLinkLampiranTugas(e.target.value)}
-                    className="w-full border rounded-lg p-2 text-xs"
-                  />
+                  <div className="space-y-2 p-2.5 bg-slate-50 border rounded-lg">
+                    {daftarLinkTugas.map((item, idx) => (
+                      <div key={idx} className="space-y-1 border-b pb-2 last:border-b-0 last:pb-0">
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder={`Judul link ${idx + 1} (opsional)`}
+                            value={item.label}
+                            onChange={(e) => {
+                              const salinan = [...daftarLinkTugas];
+                              salinan[idx].label = e.target.value;
+                              setDaftarLinkTugas(salinan);
+                            }}
+                            className="w-full border rounded p-1.5 text-xs bg-white"
+                          />
+                          {daftarLinkTugas.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDaftarLinkTugas(
+                                  daftarLinkTugas.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="px-2 text-xs text-red-600 hover:bg-red-50 rounded border border-red-200 bg-white"
+                              title="Hapus link"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                        <input
+                          type="url"
+                          placeholder="https://..."
+                          value={item.url}
+                          onChange={(e) => {
+                            const salinan = [...daftarLinkTugas];
+                            salinan[idx].url = e.target.value;
+                            setDaftarLinkTugas(salinan);
+                          }}
+                          className="w-full border rounded p-1.5 text-xs bg-white"
+                        />
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDaftarLinkTugas([...daftarLinkTugas, { label: "", url: "" }])
+                      }
+                      className="text-xs text-blue-600 font-medium hover:underline"
+                    >
+                      + Tambah Link Lainnya
+                    </button>
+                  </div>
                 )}
               </div>
 
@@ -2348,7 +2433,6 @@ export default function DeviceGuru({
                 {sedangUploadTugas ? "Mengunggah & Menyimpan..." : "Simpan Penugasan"}
               </button>
             </form>
-
 
           </div>
 
@@ -2406,15 +2490,20 @@ export default function DeviceGuru({
                                   className="w-full border rounded px-2 py-1 text-sm bg-white"
                                 />
                               ) : (
-                                                                <div className="space-y-1">
+                                <div className="space-y-1">
                                   <div className="font-medium text-slate-800">{t.materi}</div>
+                                  {t.uraian && (
+                                    <p className="text-xs text-slate-600 whitespace-pre-line">
+                                      {t.uraian}
+                                    </p>
+                                  )}
                                   {infoPlot && (
                                     <div className="text-[11px] text-blue-600 font-medium">
                                       {infoPlot.nama_mapel} • {infoPlot.nama_kelas}
                                     </div>
                                   )}
                                   {(t.fileUrl || t.linkUrl) && (
-                                    <div className="flex flex-wrap gap-2 pt-0.5">
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
                                       {t.fileUrl && (
                                         <a
                                           href={t.fileUrl}
@@ -2425,16 +2514,17 @@ export default function DeviceGuru({
                                           📎 {t.namaFile || "Lihat Lampiran"}
                                         </a>
                                       )}
-                                      {t.linkUrl && (
+                                      {parseDaftarLink(t.linkUrl).map((lnk, idx) => (
                                         <a
-                                          href={t.linkUrl}
+                                          key={idx}
+                                          href={lnk.url}
                                           target="_blank"
                                           rel="noopener noreferrer"
                                           className="inline-flex items-center gap-1 text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded hover:bg-emerald-100"
                                         >
-                                          🔗 Buka Tautan Materi
+                                          🔗 {lnk.label}
                                         </a>
-                                      )}
+                                      ))}
                                     </div>
                                   )}
                                 </div>

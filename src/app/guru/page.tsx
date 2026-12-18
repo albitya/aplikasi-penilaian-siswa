@@ -89,10 +89,11 @@ export default function HalamanGuru() {
       const siswaBaru = resSiswa.data || [];
       if (resSiswa.data) setDaftarSiswa(siswaBaru);
 
-            const tugasBaru = (resTugas.data || []).map((t) => ({
+      const tugasBaru = (resTugas.data || []).map((t) => ({
         id: t.id,
         nomorTugas: t.nomor_tugas,
         materi: t.materi,
+        uraian: t.uraian || undefined,
         idPlotting: t.id_plotting || null,
         fileUrl: t.file_url || undefined,
         namaFile: t.nama_file || undefined,

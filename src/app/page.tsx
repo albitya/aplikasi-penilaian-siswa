@@ -45,12 +45,13 @@ export default function HalamanUtama() {
 
     if (resSiswa.data) setDaftarSiswa(resSiswa.data);
 
-        if (resTugas.data) {
+    if (resTugas.data) {
       setDaftarTugas(
         resTugas.data.map((t) => ({
           id: t.id,
           nomorTugas: t.nomor_tugas,
           materi: t.materi,
+          uraian: t.uraian || undefined,
           idPlotting: t.id_plotting || null,
           fileUrl: t.file_url || undefined,
           namaFile: t.nama_file || undefined,
